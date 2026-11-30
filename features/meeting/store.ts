@@ -14,6 +14,7 @@ import { createId } from '@/lib/platform/id';
 import type { CandidateResult, Place, RecommendationResult } from '@/lib/meetpoint/types';
 import * as model from './model';
 import type { MeetingDraft, MeetingParticipant } from './model';
+import type { InviteOptions } from './invite';
 
 type State = {
   hydrated: boolean;           // 기기 저장소에서 불러오기를 마쳤는지
@@ -133,6 +134,7 @@ export const meetingActions = {
   setPlaceRoutes: (id: string, result: CandidateResult) =>
     update(id, (m, now) => model.setPlaceRoutes(m, result, now)),
   confirm: (id: string) => update(id, (m, now) => model.confirmMeeting(m, now)),
+  setInvite: (id: string, options: Partial<InviteOptions>) => update(id, (m, now) => model.setInviteOptions(m, options, now)),
 };
 
 function subscribe(listener: () => void) {

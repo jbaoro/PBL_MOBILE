@@ -11,6 +11,7 @@
  */
 import type { CandidateResult, Location, Participant, Place, RecommendationResult } from '../../lib/meetpoint/types';
 import { MAX_PARTICIPANTS } from '../../lib/meetpoint/validation';
+import { normalizeInviteOptions, type InviteOptions } from './invite';
 
 /** 추천을 받으려면 최소 2명 (최대 인원은 서버 검증과 같은 값을 쓴다) */
 export const MIN_PARTICIPANTS = 2;
@@ -33,6 +34,7 @@ export type MeetingDraft = {
   selectedPlace?: Place;                 // 4 → 5
   placeRoutes?: CandidateResult;         // 5. 선택 장소까지 재조회 결과
   confirmedAt?: string;                  // 6. 확정 시각
+  invite?: InviteOptions;                // 6. 초대장 꾸미기 설정 (테마·한마디·위치 그림·형식)
   createdAt: string;
   updatedAt: string;
 };
@@ -177,6 +179,12 @@ export function confirmMeeting(meeting: MeetingDraft, now: string): MeetingDraft
   return { ...meeting, confirmedAt: now, updatedAt: now };
 }
 
+/** 초대장 꾸미기 설정 저장. 꾸미기는 장소·시간 결과와 무관하므로 다른 단계 결과를 지우지 않는다. */
+export function setInviteOptions(meeting: MeetingDraft, options: Partial<InviteOptions>, now: string): MeetingDraft {
+  const invite = normalizeInviteOptions({ ...meeting.invite, ...options });
+  return { ...meeting, invite, updatedAt: now };
+}
+
 // ── 저장 데이터 검사 ───────────────────────────────────────────
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -202,6 +210,8 @@ export function parseStoredMeetings(raw: unknown): MeetingDraft[] {
       return [clearFrom(meeting, 'recommendation')];
     }
     if (meeting.selectedPlace && !isLocation(meeting.selectedPlace)) return [clearFrom(meeting, 'place')];
+    // 꾸미기 설정은 형식이 이상해도 기본값으로 고쳐서 살린다.
+    if (meeting.invite !== undefined) return [{ ...meeting, invite: normalizeInviteOptions(meeting.invite) }];
     return [meeting];
   });
 }
