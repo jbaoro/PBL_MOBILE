@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
-import { IconExpand, IconExternalLink, IconStar } from '@/app/components/Icons';
+import { IconExpand, IconExternalLink, IconPlay, IconStar, IconStop } from '@/app/components/Icons';
 import { COLOR_THEMES, TRANSPORT_OPTIONS } from '@/components/meeting/ParticipantBits';
 import { resolveCurrentTheme, type ThemeMode } from '@/components/ui/ThemeToggle';
 import { distanceText, minutesText } from '@/features/meeting/display';
@@ -224,7 +224,15 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [internalFocusId, setInternalFocusId] = useState<string | null>(null);
   const [destFocused, setDestFocused] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>('light');
+  const simMetaRef = useRef<{ startMs: number; celebrated: boolean }>({
+    startMs: 0,
+    celebrated: false,
+  });
+
+  const okRouteCount = (routes ?? []).filter((r) => r.status === 'ok').length;
+  const canSimulate = Boolean(destination) && okRouteCount >= 2;
 
   const isControlled = controlledFocusId !== undefined;
   const focusedPersonId = isControlled ? controlledFocusId : internalFocusId;
@@ -233,6 +241,19 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
     if (!isControlled) setInternalFocusId(next);
     onFocusPersonChange?.(next);
     if (next) setDestFocused(false);
+  };
+
+  const toggleSimulation = () => {
+    if (!canSimulate) return;
+    haptic('medium');
+    if (simulating) {
+      setSimulating(false);
+      return;
+    }
+    setFocusedPersonId(null);
+    setDestFocused(false);
+    simMetaRef.current = { startMs: performance.now(), celebrated: false };
+    setSimulating(true);
   };
 
   const palette = DEST_PALETTES[destinationKind];
@@ -248,6 +269,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
     candidates,
     focusedPersonId,
     destFocused,
+    simulating,
     theme,
   });
   latestRef.current = {
@@ -260,6 +282,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
     candidates,
     focusedPersonId,
     destFocused,
+    simulating,
     theme,
   };
 
@@ -344,6 +367,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         candidates: cands,
         focusedPersonId: focusId,
         destFocused: isDestFocus,
+        simulating: isSim,
         theme: mode,
       } = latestRef.current;
       const dark = mode === 'dark';
@@ -502,8 +526,28 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         ctx.stroke();
       }
 
-      // 4. Curved participant trajectories
+      // 4. Curved participant trajectories (+ Synchronized Arrival Time-Lapse Simulation)
       const routeByPerson = new Map((rts ?? []).map((r) => [r.participantId, r]));
+      const okDurations = (rts ?? [])
+        .filter((r): r is Extract<RouteResult, { status: 'ok' }> => r.status === 'ok')
+        .map((r) => r.durationMinutes);
+      const simMaxDur = okDurations.length > 0 ? Math.max(1, ...okDurations) : 30;
+      const SIM_RUN_MS = 5200;
+      const SIM_HOLD_MS = 1800;
+      const simElapsed = isSim ? Math.max(0, now - simMetaRef.current.startMs) : 0;
+      const simProgress = isSim ? Math.min(1, simElapsed / SIM_RUN_MS) : 0;
+      const simRemaining = isSim ? simMaxDur * (1 - simProgress) : 0;
+      let simMovingCount = 0;
+
+      if (isSim && simProgress >= 1 && !simMetaRef.current.celebrated) {
+        simMetaRef.current.celebrated = true;
+        haptic('success');
+      }
+      if (isSim && simElapsed > SIM_RUN_MS + SIM_HOLD_MS) {
+        setSimulating(false);
+      }
+
+      const simRunners: { x: number; y: number; color: string; initial: string }[] = [];
 
       ps.forEach((person, idx) => {
         const themeCol = colorFor(person.color);
@@ -525,7 +569,17 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         ctx.moveTo(pt.x, pt.y);
         ctx.quadraticCurveTo(cx, cy, focusPt.x, focusPt.y);
         ctx.strokeStyle = themeCol.text;
-        ctx.globalAlpha = isFocused ? 0.92 : dimmed ? 0.12 : isDestFocus ? 0.52 : dest ? 0.38 : 0.26;
+        ctx.globalAlpha = isSim
+          ? 0.22
+          : isFocused
+            ? 0.92
+            : dimmed
+              ? 0.12
+              : isDestFocus
+                ? 0.52
+                : dest
+                  ? 0.38
+                  : 0.26;
         ctx.lineWidth = isFocused ? 3 : dest ? 2 : 1.5;
         if (person.transport === 'walk' || !dest) {
           ctx.setLineDash([4, 4]);
@@ -535,7 +589,37 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         ctx.stroke();
         ctx.setLineDash([]);
 
-        if (!reducedMotion && !dimmed && dist > 18) {
+        if (isSim && dest) {
+          const r = routeByPerson.get(person.id);
+          const dur = r && r.status === 'ok' ? Math.max(1, r.durationMinutes) : null;
+          if (dur !== null && simRemaining <= dur) {
+            simMovingCount += 1;
+            const travelT = Math.min(1, (dur - simRemaining) / dur);
+            // Draw illuminated traveled segment up to travelT via de Casteljau subdivision
+            const qx = pt.x + (cx - pt.x) * travelT;
+            const qy = pt.y + (cy - pt.y) * travelT;
+            const inv = 1 - travelT;
+            const rx = inv * inv * pt.x + 2 * inv * travelT * cx + travelT * travelT * focusPt.x;
+            const ry = inv * inv * pt.y + 2 * inv * travelT * cy + travelT * travelT * focusPt.y;
+
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y);
+            ctx.quadraticCurveTo(qx, qy, rx, ry);
+            ctx.strokeStyle = themeCol.text;
+            ctx.globalAlpha = 0.94;
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+
+            if (travelT < 0.995) {
+              simRunners.push({
+                x: rx,
+                y: ry,
+                color: themeCol.text,
+                initial: person.name.trim().charAt(0) || '참',
+              });
+            }
+          }
+        } else if (!reducedMotion && !dimmed && dist > 18) {
           const r = routeByPerson.get(person.id);
           const mins = r && r.status === 'ok' ? r.durationMinutes : 30;
           const period = Math.max(1250, Math.min(3400, mins * 55));
@@ -552,6 +636,51 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         }
         ctx.restore();
       });
+
+      // Draw moving avatar orbs during arrival-sync playback
+      if (isSim && simRunners.length > 0) {
+        for (const runner of simRunners) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(runner.x, runner.y, 12, 0, Math.PI * 2);
+          ctx.fillStyle = `${runner.color}38`;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(runner.x, runner.y, 8.2, 0, Math.PI * 2);
+          ctx.fillStyle = runner.color;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.3)';
+          ctx.shadowBlur = 7;
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.font = '800 8.5px sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(runner.initial, runner.x, runner.y + 0.5);
+          ctx.restore();
+        }
+      }
+
+      // Golden celebration burst ring when everyone arrives simultaneously!
+      if (isSim && simProgress >= 1 && dest) {
+        const holdP = Math.min(1, (simElapsed - SIM_RUN_MS) / SIM_HOLD_MS);
+        for (const offset of [0, 0.35]) {
+          const p = Math.min(1, Math.max(0, (holdP - offset) / (1 - offset)));
+          if (p <= 0 || p >= 1) continue;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(focusPt.x, focusPt.y, 16 + p * 68, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(251, 191, 36, ${(1 - p) * 0.95})`;
+          ctx.lineWidth = 3 * (1 - p) + 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
 
       // 5. Secondary candidate markers (subdued numbered circles so primary destination dominates)
       const nextHits: HitMarker[] = [];
@@ -871,6 +1000,31 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
 
       st.hits = nextHits;
 
+      // 8. Live Playback HUD during Synchronized Arrival Time-Lapse (zero React re-renders)
+      if (isSim && dest) {
+        const arrived = simProgress >= 1;
+        const hudText = arrived
+          ? '★ 전원 동시 도착 완료!'
+          : `도착 ${Math.max(1, Math.ceil(simRemaining))}분 전 · ${simMovingCount}/${okDurations.length}명 이동 중`;
+        ctx.save();
+        ctx.font = '800 11px sans-serif';
+        const hw = ctx.measureText(hudText).width + 20;
+        const hh = 24;
+        const hx = 9;
+        const hy = h - hh - 8;
+        drawPill(ctx, hx, hy, hw, hh, 12);
+        ctx.fillStyle = arrived ? '#fbbf24' : 'rgba(15, 23, 42, 0.9)';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = arrived ? '#0f172a' : '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hudText, hx + hw / 2, hy + hh / 2 + 0.5);
+        ctx.restore();
+      }
+
       if (!reducedMotion) {
         rafId = requestAnimationFrame(draw);
       }
@@ -894,6 +1048,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
     candidates,
     focusedPersonId,
     destFocused,
+    simulating,
     theme,
   ]);
 
@@ -1210,28 +1365,82 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
             </div>
           </div>
         ) : (
-          <span
-            aria-hidden="true"
+          <div
             style={{
               position: 'absolute',
               left: 9,
+              right: 9,
               bottom: 8,
-              padding: '3px 9px',
-              borderRadius: 999,
-              background: 'rgba(15, 23, 42, 0.72)',
-              color: '#ffffff',
-              fontSize: 10.5,
-              fontWeight: 600,
-              backdropFilter: 'blur(6px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: simulating ? 'flex-end' : 'space-between',
+              gap: 6,
               pointerEvents: 'none',
             }}
           >
-            {hasMultipleCandidates
-              ? '별(★) 핀으로 지도 확인 · 번호·참가자 핀 비교'
-              : destination
-                ? '별(★) 핀을 눌러 약속장소 확인 · 참가자 핀으로 경로 보기'
-                : '참가자 핀을 눌러 출발지 확인'}
-          </span>
+            {!simulating && (
+              <span
+                aria-hidden="true"
+                style={{
+                  padding: '3px 9px',
+                  borderRadius: 999,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  color: '#ffffff',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  backdropFilter: 'blur(6px)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {hasMultipleCandidates
+                  ? '별(★) 핀으로 지도 · 번호·참가자 비교'
+                  : destination
+                    ? '별(★) 핀으로 지도 · 참가자 경로 보기'
+                    : '참가자 핀을 눌러 출발지 확인'}
+              </span>
+            )}
+            {canSimulate && (
+              <button
+                type="button"
+                onClick={toggleSimulation}
+                aria-pressed={simulating}
+                aria-label={simulating ? '동시 도착 시뮬레이션 정지' : '동시 도착 시뮬레이션 재생'}
+                style={{
+                  pointerEvents: 'auto',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 24,
+                  padding: '0 9px',
+                  borderRadius: 999,
+                  background: simulating ? '#ef4444' : 'rgba(15, 23, 42, 0.86)',
+                  border: simulating
+                    ? '1px solid rgba(254, 202, 202, 0.5)'
+                    : `1px solid ${palette.outerRing}`,
+                  color: '#ffffff',
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  backdropFilter: 'blur(6px)',
+                  flexShrink: 0,
+                  boxShadow: '0 4px 10px -2px rgba(15, 23, 42, 0.3)',
+                }}
+              >
+                {simulating ? (
+                  <>
+                    <IconStop size={9} color="#ffffff" />
+                    <span>정지</span>
+                  </>
+                ) : (
+                  <>
+                    <IconPlay size={9} color={palette.outerRing} />
+                    <span>동시 도착</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {caption && (

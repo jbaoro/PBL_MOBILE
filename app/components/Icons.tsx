@@ -643,4 +643,22 @@ export function IconTarget({ className, size = 15, color = 'currentColor' }: Ico
   );
 }
 
+/** 타임랩스 재생 아이콘 */
+export function IconPlay({ className, size = 12, color = 'currentColor' }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} className={className} aria-hidden="true">
+      <polygon points="6 4 20 12 6 20 6 4" />
+    </svg>
+  );
+}
+
+/** 타임랩스 정지 아이콘 */
+export function IconStop({ className, size = 11, color = 'currentColor' }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} className={className} aria-hidden="true">
+      <rect x="5" y="5" width="14" height="14" rx="2.5" />
+    </svg>
+  );
+}
+
 

@@ -240,6 +240,7 @@ export default function ParticipantsPage({ params }: { params: { id: string } })
       backHref={meetingPath(meeting.id, 'info')}
       backLabel="모임 정보로"
       step={{ current: stepNumber('participants'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'participants' }}
       bottom={
         <button
           type="button"

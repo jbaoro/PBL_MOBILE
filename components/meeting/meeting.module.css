@@ -2024,3 +2024,376 @@
     animation: none;
   }
 }
+
+/* ── 인간어 인사이트 · 후보 강점 배지 · 확정 카운트다운 ──────── */
+
+.doneBadgeRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doneCountdownBadge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.strengthTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.insightLine {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-body);
+  word-break: keep-all;
+}
+
+/* ── 전용 지도: 선택한 참가자 맞춤 출발 카드 ─────────────────── */
+
+.focusPersonCard {
+  margin-top: 11px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--primary-border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: fadeSlideIn 0.2s var(--ease-spring) both;
+}
+
+.focusPersonTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.focusPersonWho {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.focusPersonWho strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.focusPersonWho p {
+  font-size: 12px;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focusLeaveBadge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.focusPersonBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.focusPersonStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.focusPersonStat b {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.focusRouteLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* ── 참가자별 권장 출발 시각 타임라인 (DepartureTimeline) ────── */
+
+.departHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.departSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.bufferPills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.bufferPill {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bufferPill[aria-pressed='true'] {
+  background: var(--card-bg);
+  color: var(--primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.timelineList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.timelineItem,
+.timelineGoal {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.timelineRail {
+  width: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.timelineNode {
+  width: 10px;
+  height: 10px;
+  margin-top: 17px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  border: 2.5px solid var(--primary);
+  flex-shrink: 0;
+}
+
+.timelineItemActive .timelineNode {
+  background: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-soft);
+}
+
+.timelineLine {
+  flex: 1;
+  width: 2px;
+  margin-top: 4px;
+  background: var(--border);
+}
+
+.timelineCard {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 9px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.timelineCard[role='button'] {
+  cursor: pointer;
+}
+
+.timelineCard[role='button']:hover,
+.timelineItemActive .timelineCard {
+  border-color: var(--primary-border);
+  background: var(--primary-light);
+}
+
+.timelineLeft {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.timelineMeta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timelineNameRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.timelineNameRow strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.tagEarliest {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-amber-bg);
+  color: var(--accent-amber);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.timelineOrigin {
+  font-size: 11.5px;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timelineRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.leaveClock {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaveHint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.timelineRouteLink {
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.timelineGoalDot {
+  width: 22px;
+  height: 22px;
+  margin-top: 11px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 1.5px solid #fbbf24;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.timelineGoalCard {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.timelineGoalCard strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.timelineGoalCard span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-green);
+}
+
+.timelineGoalClock {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-green);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

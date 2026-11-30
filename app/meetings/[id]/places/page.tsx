@@ -160,6 +160,7 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
       backHref={meetingPath(meeting.id, 'recommend')}
       backLabel="추천 지역으로"
       step={{ current: stepNumber('places'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'places' }}
       bottom={
         chosen ? (
           <Link href={meetingPath(meeting.id, 'place')} className={flowStyles.primary}>

@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  IconCalendar,
   IconClose,
   IconDuplicate,
   IconExternalLink,
@@ -27,6 +28,10 @@ import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayou
 import { AvatarStack } from '@/components/meeting/ParticipantBits';
 import { PwaInstallButton } from '@/components/ui/PwaInstallButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import {
+  meetingCountdown,
+  pickFeaturedConfirmedMeeting,
+} from '@/features/meeting/insights';
 import {
   TOTAL_STEPS,
   meetingMapPath,
@@ -53,10 +58,12 @@ type FilterKind = 'all' | 'active' | 'confirmed';
 
 const MeetingCard = React.memo(function MeetingCard({
   meeting,
+  now,
   onDuplicate,
   onDelete,
 }: {
   meeting: MeetingDraft;
+  now: Date;
   onDuplicate: (meeting: MeetingDraft) => void;
   onDelete: (meeting: MeetingDraft) => void;
 }) {
@@ -64,6 +71,7 @@ const MeetingCard = React.memo(function MeetingCard({
   const step = resumeStep(meeting);
   const stepIdx = stepNumber(step);
   const schedule = scheduleText(meeting.scheduledAt);
+  const countdown = meetingCountdown(meeting.scheduledAt, now);
   const confirmedPlace = meeting.confirmedAt ? meeting.selectedPlace?.name : undefined;
   const progressRatio = status === 'confirmed' ? 1 : stepIdx / TOTAL_STEPS;
 
@@ -72,6 +80,15 @@ const MeetingCard = React.memo(function MeetingCard({
       <Link href={meetingPath(meeting.id, step)} className={styles.cardLink}>
         <div className={styles.cardTop}>
           <span className={`${styles.badge} ${styles[status]}`}>{statusLabel[status]}</span>
+          {countdown && countdown.urgency !== 'past' && (
+            <span
+              className={`${styles.countdownPill} ${
+                countdown.urgency === 'today' ? styles.countdownToday : ''
+              }`}
+            >
+              {countdown.label}
+            </span>
+          )}
           <span className={styles.stepMini}>
             {status === 'confirmed' ? '완료' : `${stepIdx}/${TOTAL_STEPS}단계`}
           </span>
@@ -190,9 +207,16 @@ export default function MeetingsHome() {
   const [filter, setFilter] = useState<FilterKind>('all');
   const [searchText, setSearchText] = useState('');
   const [undoItem, setUndoItem] = useState<MeetingDraft | null>(null);
+  const [now] = useState<Date>(() => new Date());
   const undoTimer = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => () => clearTimeout(undoTimer.current), []);
+
+  const featured = useMemo(() => pickFeaturedConfirmedMeeting(meetings, now), [meetings, now]);
+  const featuredCountdown = useMemo(
+    () => (featured ? meetingCountdown(featured.scheduledAt, now) : null),
+    [featured, now]
+  );
 
   const filtered = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -258,39 +282,87 @@ export default function MeetingsHome() {
         </button>
       }
     >
-      <section className={styles.hero}>
-        <div className={styles.heroGlow} aria-hidden="true" />
-        <span className={styles.heroEyebrow}>
-          <IconSparkles size={12} color="#ffffff" />
-          실측 경로 기반 공정 추천
-        </span>
-        <h2>
-          모두에게 공평한
-          <br />
-          약속 장소를 한 번에
-        </h2>
-        <p>
-          참가자의 출발지와 이동 수단만 넣으면 실제 소요 시간을 비교해 누구도 억울하지 않은
-          중간 지점을 찾아드려요.
-        </p>
-
-        {meetings.length === 0 && (
-          <div className={styles.howSteps} aria-label="이용 순서">
-            <div className={styles.howStep}>
-              <span className={styles.howNum}>STEP 1</span>
-              <span className={styles.howText}>출발지·수단 입력</span>
-            </div>
-            <div className={styles.howStep}>
-              <span className={styles.howNum}>STEP 2</span>
-              <span className={styles.howText}>실측 경로 비교</span>
-            </div>
-            <div className={styles.howStep}>
-              <span className={styles.howNum}>STEP 3</span>
-              <span className={styles.howText}>장소 확정·공유</span>
-            </div>
+      {featured && featured.selectedPlace ? (
+        <section className={`${styles.hero} ${styles.heroUpcoming}`} aria-label="다가오는 확정 약속">
+          <div className={styles.heroGlow} aria-hidden="true" />
+          <div className={styles.heroTopRow}>
+            <span className={styles.heroEyebrow}>
+              <span className={styles.heroLiveDot} aria-hidden="true" />
+              다가오는 확정 약속
+            </span>
+            {featuredCountdown && (
+              <span className={styles.heroCountdownChip}>{featuredCountdown.label}</span>
+            )}
           </div>
-        )}
-      </section>
+
+          <p className={styles.heroMeetingName}>{featured.title || '확정된 약속'}</p>
+          <h2 className={styles.heroPlaceTitle}>{featured.selectedPlace.name}</h2>
+
+          <div className={styles.heroUpcomingMeta}>
+            {scheduleText(featured.scheduledAt) && (
+              <span className={styles.heroUpcomingTime}>
+                <IconCalendar size={13} color="rgba(255,255,255,0.88)" />
+                <span>{scheduleText(featured.scheduledAt)}</span>
+              </span>
+            )}
+            <AvatarStack people={featured.participants} max={4} />
+          </div>
+
+          <div className={styles.heroActionRow}>
+            <Link
+              href={meetingMapPath(featured.id, 'home')}
+              className={styles.heroPrimaryMapBtn}
+              onClick={() => haptic('medium')}
+            >
+              <span className={styles.cardMapPinBounce} aria-hidden="true">
+                <IconStarPin size={16} color="#fef08a" starColor="#064e3b" />
+              </span>
+              <span>약속장소 확인하기</span>
+            </Link>
+            <Link
+              href={meetingPath(featured.id, 'done')}
+              className={styles.heroGhostBtn}
+              onClick={() => haptic('light')}
+            >
+              상세·공유
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <section className={styles.hero}>
+          <div className={styles.heroGlow} aria-hidden="true" />
+          <span className={styles.heroEyebrow}>
+            <IconSparkles size={12} color="#ffffff" />
+            실측 경로 기반 공정 추천
+          </span>
+          <h2>
+            모두에게 공평한
+            <br />
+            약속 장소를 한 번에
+          </h2>
+          <p>
+            참가자의 출발지와 이동 수단만 넣으면 실제 소요 시간을 비교해 누구도 억울하지 않은
+            중간 지점을 찾아드려요.
+          </p>
+
+          {meetings.length === 0 && (
+            <div className={styles.howSteps} aria-label="이용 순서">
+              <div className={styles.howStep}>
+                <span className={styles.howNum}>STEP 1</span>
+                <span className={styles.howText}>출발지·수단 입력</span>
+              </div>
+              <div className={styles.howStep}>
+                <span className={styles.howNum}>STEP 2</span>
+                <span className={styles.howText}>실측 경로 비교</span>
+              </div>
+              <div className={styles.howStep}>
+                <span className={styles.howNum}>STEP 3</span>
+                <span className={styles.howText}>장소 확정·공유</span>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {saveError && (
         <p className={flowStyles.notice} role="alert">
@@ -371,6 +443,7 @@ export default function MeetingsHome() {
               <MeetingCard
                 key={meeting.id}
                 meeting={meeting}
+                now={now}
                 onDuplicate={handleDuplicate}
                 onDelete={handleDelete}
               />

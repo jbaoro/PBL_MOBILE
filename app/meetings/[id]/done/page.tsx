@@ -24,10 +24,12 @@ import {
   IconStarPin,
 } from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
+import { DepartureTimeline } from '@/components/meeting/DepartureTimeline';
 import { MiniMap, TravelTimeList } from '@/components/meeting/ResultBits';
 import { ConfettiBurst } from '@/components/ui/ConfettiBurst';
 import styles from '@/components/meeting/meeting.module.css';
 import { categoryText, minutesText } from '@/features/meeting/display';
+import { meetingCountdown } from '@/features/meeting/insights';
 import { TOTAL_STEPS, meetingMapPath, meetingPath, stepNumber } from '@/features/meeting/model';
 import {
   buildIcs,
@@ -56,6 +58,7 @@ export default function DonePage({ params }: { params: { id: string } }) {
   const place = meeting.selectedPlace;
   const metrics = meeting.placeRoutes.metrics;
   const when = scheduleText(meeting.scheduledAt);
+  const countdown = meetingCountdown(meeting.scheduledAt, new Date());
   const text = buildShareText(meeting);
 
   function notify(message: string) {
@@ -117,6 +120,7 @@ export default function DonePage({ params }: { params: { id: string } }) {
       backHref={meetingPath(meeting.id, 'place')}
       backLabel="장소 확인으로"
       step={{ current: stepNumber('done'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'done' }}
       bottom={
         <>
           <button type="button" className={flowStyles.secondary} onClick={() => void copy()}>
@@ -136,7 +140,12 @@ export default function DonePage({ params }: { params: { id: string } }) {
           <span className={styles.doneIcon} aria-hidden="true">
             <IconCheck size={28} color="#ffffff" />
           </span>
-          <span className={styles.doneBadge}>약속 확정 완료</span>
+          <div className={styles.doneBadgeRow}>
+            <span className={styles.doneBadge}>약속 확정 완료</span>
+            {countdown && countdown.urgency !== 'past' && (
+              <span className={styles.doneCountdownBadge}>{countdown.label}</span>
+            )}
+          </div>
           <p className={styles.doneTitle}>{meeting.title || '약속'}</p>
           <h2>{place.name}에서 만나요</h2>
           {when && (
@@ -254,6 +263,13 @@ export default function DonePage({ params }: { params: { id: string } }) {
           )}
         </div>
       </section>
+
+      <DepartureTimeline
+        people={meeting.participants}
+        routes={meeting.placeRoutes.routes}
+        scheduledAt={meeting.scheduledAt}
+        destinationName={place.name}
+      />
 
       <section className={styles.detail} aria-labelledby="done-times">
         <h3 id="done-times">참가자 예상 이동시간</h3>

@@ -34,6 +34,7 @@ import {
   minutesText,
   participantsForApi,
 } from '@/features/meeting/display';
+import { buildFairnessInsight } from '@/features/meeting/insights';
 import {
   TOTAL_STEPS,
   meetingMapPath,
@@ -107,6 +108,7 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
   const area = selectedCandidate(meeting);
   const result = meeting.placeRoutes;
   const metrics = result?.metrics ?? null;
+  const insight = result ? buildFairnessInsight(meeting.participants, result.routes) : null;
   const placesHref = meetingPath(meeting.id, 'places');
 
   function notify(msg: string) {
@@ -153,6 +155,7 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
       backHref={placesHref}
       backLabel="주변 장소로"
       step={{ current: stepNumber('place'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'place' }}
       action={
         result && run.status !== 'loading' ? (
           <button
@@ -272,6 +275,7 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
                 {area?.metrics
                   ? ` · ${area.candidate.name} 기준 ${maxDeltaText(area.metrics.maxMinutes, metrics.maxMinutes)}`
                   : ''}
+                {insight ? ` — ${insight}` : ''}
               </p>
             </>
           ) : (

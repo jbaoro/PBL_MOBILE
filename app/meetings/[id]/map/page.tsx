@@ -22,13 +22,15 @@ import {
   IconTarget,
 } from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
+import { DepartureTimeline } from '@/components/meeting/DepartureTimeline';
 import {
   InteractiveRouteMap,
   type DestinationKind,
 } from '@/components/meeting/InteractiveRouteMap';
-import { AvatarInitial } from '@/components/meeting/ParticipantBits';
+import { AvatarInitial, TRANSPORT_OPTIONS, TransportIcon } from '@/components/meeting/ParticipantBits';
 import styles from '@/components/meeting/meeting.module.css';
-import { balanceScore, categoryText, minutesText } from '@/features/meeting/display';
+import { balanceScore, categoryText, distanceText, minutesText } from '@/features/meeting/display';
+import { buildDeparturePlan, buildFairnessInsight } from '@/features/meeting/insights';
 import { meetingPath, resumeStep, selectedCandidate } from '@/features/meeting/model';
 import {
   kakaoMapLink,
@@ -126,6 +128,19 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
 
   const mapUrl = destination ? kakaoMapLink(destination) : undefined;
   const routeUrl = destination ? kakaoRouteLink(destination) : undefined;
+  const focusedPerson = focusedPersonId
+    ? meeting.participants.find((p) => p.id === focusedPersonId)
+    : undefined;
+  const focusedRoute = focusedPerson
+    ? routes?.find((r) => r.participantId === focusedPerson.id)
+    : undefined;
+  const focusedDeparture =
+    focusedPerson && routes
+      ? buildDeparturePlan(meeting.participants, routes, meeting.scheduledAt, 5).find(
+          (item) => item.participant.id === focusedPerson.id
+        )
+      : undefined;
+  const insight = routes ? buildFairnessInsight(meeting.participants, routes) : null;
 
   return (
     <FlowLayout
@@ -249,6 +264,56 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
             })}
           </div>
         )}
+
+        {/* Focused Participant Personalized Departure Card */}
+        {focusedPerson && destination && (
+          <div className={styles.focusPersonCard} aria-live="polite">
+            <div className={styles.focusPersonTop}>
+              <div className={styles.focusPersonWho}>
+                <AvatarInitial name={focusedPerson.name} color={focusedPerson.color} size={32} />
+                <div>
+                  <strong>{focusedPerson.name}님 경로</strong>
+                  <p>
+                    {focusedPerson.origin.name} → {destination.name}
+                  </p>
+                </div>
+              </div>
+              {focusedDeparture && (
+                <span className={styles.focusLeaveBadge}>
+                  {focusedDeparture.leaveTimeText} 출발
+                </span>
+              )}
+            </div>
+            <div className={styles.focusPersonBottom}>
+              <span className={styles.focusPersonStat}>
+                <TransportIcon transport={focusedPerson.transport} size={13} />
+                <span>
+                  {TRANSPORT_OPTIONS.find((t) => t.value === focusedPerson.transport)?.label}
+                </span>
+                {focusedRoute?.status === 'ok' && (
+                  <>
+                    <span>·</span>
+                    <b>{minutesText(focusedRoute.durationMinutes)}</b>
+                    {distanceText(focusedRoute.distanceMeters) && (
+                      <span>({distanceText(focusedRoute.distanceMeters)})</span>
+                    )}
+                  </>
+                )}
+              </span>
+              {focusedRoute?.status === 'ok' && focusedRoute.url && (
+                <a
+                  href={focusedRoute.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={styles.focusRouteLink}
+                >
+                  <span>개인 경로</span>
+                  <IconExternalLink size={11} />
+                </a>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Destination Detail & Direct Map Launchers */}
@@ -319,20 +384,23 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
           )}
 
           {metrics && (
-            <div className="hero-meta" style={{ marginTop: 14, marginBottom: 4 }}>
-              <div className="meta-pill">
-                <span className="meta-score-label">최대 소요</span>
-                <b>{minutesText(metrics.maxMinutes)}</b>
+            <>
+              <div className="hero-meta" style={{ marginTop: 14, marginBottom: 4 }}>
+                <div className="meta-pill">
+                  <span className="meta-score-label">최대 소요</span>
+                  <b>{minutesText(metrics.maxMinutes)}</b>
+                </div>
+                <div className="meta-pill">
+                  <span className="meta-score-label">시간 편차</span>
+                  <b>{minutesText(metrics.gapMinutes)}</b>
+                </div>
+                <div className="meta-pill">
+                  <span className="meta-score-label">균형도</span>
+                  <b>{balanceScore(metrics)}</b>
+                </div>
               </div>
-              <div className="meta-pill">
-                <span className="meta-score-label">시간 편차</span>
-                <b>{minutesText(metrics.gapMinutes)}</b>
-              </div>
-              <div className="meta-pill">
-                <span className="meta-score-label">균형도</span>
-                <b>{balanceScore(metrics)}</b>
-              </div>
-            </div>
+              {insight && <p className={styles.insightLine}>{insight}</p>}
+            </>
           )}
 
           <div className={styles.linkGrid}>
@@ -379,6 +447,17 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
             참가자를 입력하고 추천을 받으면 지도에서 약속장소를 바로 확인할 수 있어요.
           </p>
         </section>
+      )}
+
+      {destination && routes && (
+        <DepartureTimeline
+          people={meeting.participants}
+          routes={routes}
+          scheduledAt={meeting.scheduledAt}
+          destinationName={destination.name}
+          focusedPersonId={focusedPersonId}
+          onSelectPerson={(pid) => setFocusedPersonId((prev) => (prev === pid ? null : pid))}
+        />
       )}
 
       {toast && (
