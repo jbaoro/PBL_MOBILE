@@ -42,9 +42,14 @@ export function kakaoRouteLink(place: Location): string {
   return `https://map.kakao.com/link/to/${encodeURIComponent(place.name)},${place.lat},${place.lng}`;
 }
 
+/** 카카오맵 지도에 핀 하나를 꽂아 보여주는 링크: /link/map/이름,위도,경도 (API 키 불필요) */
+export function kakaoPinLink(place: Location): string {
+  return `https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`;
+}
+
 /** 카카오맵 장소 링크(검색 결과에 있을 때) 또는 지도 표시 링크 */
 export function kakaoMapLink(place: Location): string {
-  return place.url ?? `https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`;
+  return place.url ?? kakaoPinLink(place);
 }
 
 // ── 공유 글 ───────────────────────────────────────────────────

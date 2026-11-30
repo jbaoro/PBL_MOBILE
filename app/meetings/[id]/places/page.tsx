@@ -14,6 +14,7 @@ import {
   IconCoffee,
   IconExternalLink,
   IconHeart,
+  IconMap,
   IconPhone,
   IconPin,
   IconUtensils,
@@ -23,6 +24,7 @@ import { PlaceSkeletonList } from '@/components/ui/Skeleton';
 import styles from '@/components/meeting/meeting.module.css';
 import { categoryText, distanceText } from '@/features/meeting/display';
 import { TOTAL_STEPS, meetingPath, selectedCandidate, stepNumber } from '@/features/meeting/model';
+import { kakaoPinLink } from '@/features/meeting/share';
 import { meetingActions } from '@/features/meeting/store';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { ApiError, isAbort, meetpointApi } from '@/lib/api/client';
@@ -362,18 +364,32 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
                   />
                 </button>
 
-                {place.url && (
+                {/* 카드 오른쪽 아래 링크: 지도(위치만 바로 보기) + 후기·사진(카카오맵 장소 페이지) */}
+                <div className={styles.placeLinks}>
                   <a
-                    href={place.url}
+                    href={kakaoPinLink(place)}
                     target="_blank"
                     rel="noreferrer"
                     className={styles.placePeekLink}
-                    title="카카오맵에서 사진·후기 미리보기"
+                    aria-label={`${place.name} 카카오맵에서 위치 보기`}
+                    title="카카오맵에서 위치 보기"
                   >
-                    <span>후기·사진</span>
-                    <IconExternalLink size={11} />
+                    <IconMap size={11} />
+                    <span>지도</span>
                   </a>
-                )}
+                  {place.url && (
+                    <a
+                      href={place.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.placePeekLink}
+                      title="카카오맵에서 사진·후기 미리보기"
+                    >
+                      <span>후기·사진</span>
+                      <IconExternalLink size={11} />
+                    </a>
+                  )}
+                </div>
               </li>
             );
           })}

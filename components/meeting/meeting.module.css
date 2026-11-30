@@ -1672,3 +1672,56 @@
   font-weight: 800;
   flex-shrink: 0;
 }
+
+/* 후보 순위·장소 목록의 '지도' 바로가기 (카카오맵 새 창) */
+.candidateRow {
+  position: relative;
+}
+
+.candidateRow > .candidateButton {
+  padding-right: 74px; /* 오른쪽 '지도' 버튼 자리 */
+  word-break: keep-all; /* 좁은 화면에서 '균형도 46'이 '균형/도 46'처럼 단어 중간에서 끊기지 않게 */
+}
+
+.mapLink {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mapLink:hover,
+.mapLink:focus-visible {
+  background: var(--primary-light);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.placeLinks {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.placeLinks > .placePeekLink {
+  position: static; /* 묶음 안에서는 나란히 배치 */
+}
+
+/* 카드 아래쪽에 링크 줄 자리를 비워 둔다. 주소가 길어도 '지도'·'후기·사진' 버튼 밑으로 글자가 들어가지 않게. */
+.placeCardWrap > .placeButton {
+  padding-bottom: 46px;
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { MeetingDraft } from '../../features/meeting/model';
 import {
-  buildIcs, buildShareText, foldIcsLine, icsFileName, kakaoRouteLink, parseSchedule, scheduleText,
+  buildIcs, buildShareText, foldIcsLine, icsFileName, kakaoMapLink, kakaoPinLink, kakaoRouteLink, parseSchedule, scheduleText,
 } from '../../features/meeting/share';
 
 const origin = (name: string, lat: number, lng: number) => ({ id: `o:${name}`, name, address: `${name} 비공개 주소`, lat, lng });
@@ -77,4 +77,11 @@ test('긴 줄 접기와 파일 이름', () => {
   assert.ok(parts.length > 1 && parts.slice(1).every((part) => part.startsWith(' ')));
   assert.equal(parts.map((part, index) => (index ? part.slice(1) : part)).join(''), `DESCRIPTION:${'가'.repeat(60)}`);
   assert.equal(icsFileName({ ...meeting, title: '송년회/2026: 동기' }), '송년회2026 동기.ics');
+});
+
+test('지도 핀 링크는 장소 페이지가 있어도 항상 이름,위도,경도 지도 링크다', () => {
+  assert.equal(kakaoPinLink(place), 'https://map.kakao.com/link/map/%ED%8F%89%EC%96%91%EB%A9%B4%EC%98%A5%2C%20%EB%B3%B8%EC%A0%90,37.5006,127.0364');
+  assert.equal(kakaoMapLink(place), 'https://place.map.kakao.com/123', '장소 페이지가 있으면 그쪽을 우선');
+  const station = { id: 'hub:1', name: '강남역 2호선', address: '서울 강남구', lat: 37.4979, lng: 127.0276 };
+  assert.equal(kakaoMapLink(station), kakaoPinLink(station), '장소 페이지가 없으면 핀 링크');
 });
