@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { MeetingDraft } from '../../features/meeting/model';
 import {
-  buildIcs, buildShareText, foldIcsLine, icsFileName, kakaoRouteLink, parseSchedule, scheduleText,
+  buildIcs, buildShareText, foldIcsLine, icsFileName, kakaoRouteLink, naverMapLink, parseSchedule, scheduleText,
 } from '../../features/meeting/share';
 
 const origin = (name: string, lat: number, lng: number) => ({ id: `o:${name}`, name, address: `${name} 비공개 주소`, lat, lng });
@@ -37,6 +37,10 @@ test('약속 일시: 시간 있음/날짜만/잘못된 값을 구분한다', () 
 
 test('길찾기 링크는 이름,위도,경도 순서이고 이름의 쉼표는 인코딩한다', () => {
   assert.equal(kakaoRouteLink(place), 'https://map.kakao.com/link/to/%ED%8F%89%EC%96%91%EB%A9%B4%EC%98%A5%2C%20%EB%B3%B8%EC%A0%90,37.5006,127.0364');
+  assert.equal(
+    naverMapLink(place),
+    `https://map.naver.com/v5/search/${encodeURIComponent('평양면옥, 본점 서울 강남구')}`
+  );
 });
 
 test('공유 글에는 장소·일시·이동시간이 들어가고 출발지 주소는 들어가지 않는다', () => {

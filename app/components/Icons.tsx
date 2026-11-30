@@ -596,4 +596,51 @@ export function IconExternalLink({ className, size = 14, color = 'currentColor' 
   );
 }
 
+/** 별(★)이 새겨진 시그니처 약속장소 핀 아이콘 */
+export function IconStarPin({
+  className,
+  size = 18,
+  color = 'currentColor',
+  starColor = '#ffffff',
+}: IconProps & { starColor?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12 2C7.58 2 4 5.58 4 10c0 5.56 7.04 11.4 7.34 11.65a1.05 1.05 0 0 0 1.32 0C12.96 21.4 20 15.56 20 10c0-4.42-3.58-8-8-8Z"
+        fill={color}
+      />
+      <polygon
+        points="12 5.4 13.38 8.2 16.46 8.65 14.23 10.82 14.76 13.88 12 12.43 9.24 13.88 9.77 10.82 7.54 8.65 10.62 8.2 12 5.4"
+        fill={starColor}
+      />
+    </svg>
+  );
+}
+
+/** 지도 크게 보기(확대) 아이콘 */
+export function IconExpand({ className, size = 14, color = 'currentColor' }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <polyline points="15 3 21 3 21 9" />
+      <polyline points="9 21 3 21 3 15" />
+      <line x1="21" y1="3" x2="14" y2="10" />
+      <line x1="3" y1="21" x2="10" y2="14" />
+    </svg>
+  );
+}
+
+/** 약속장소 중심 포커스(타겟) 아이콘 */
+export function IconTarget({ className, size = 15, color = 'currentColor' }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" fill={color} />
+      <line x1="12" y1="2" x2="12" y2="4.5" />
+      <line x1="12" y1="19.5" x2="12" y2="22" />
+      <line x1="2" y1="12" x2="4.5" y2="12" />
+      <line x1="19.5" y1="12" x2="22" y2="12" />
+    </svg>
+  );
+}
+
 

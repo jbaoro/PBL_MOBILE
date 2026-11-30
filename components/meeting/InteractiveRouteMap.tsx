@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
+import { IconExpand, IconExternalLink, IconStar } from '@/app/components/Icons';
 import { COLOR_THEMES, TRANSPORT_OPTIONS } from '@/components/meeting/ParticipantBits';
 import { resolveCurrentTheme, type ThemeMode } from '@/components/ui/ThemeToggle';
 import { distanceText, minutesText } from '@/features/meeting/display';
@@ -8,12 +10,20 @@ import type { MeetingParticipant } from '@/features/meeting/model';
 import { haptic } from '@/lib/platform/haptics';
 import type { CandidateResult, Coordinates, Location, RouteResult } from '@/lib/meetpoint/types';
 
+export type DestinationKind = 'area' | 'place' | 'confirmed';
+
 interface InteractiveRouteMapProps {
   people: MeetingParticipant[];
   destination?: Location;
+  destinationKind?: DestinationKind;
+  destinationBadge?: string;
+  destinationMapHref?: string;
+  expandHref?: string;
   routes?: RouteResult[];
   candidates?: CandidateResult[];
   onSelectCandidate?: (candidateId: string) => void;
+  focusedPersonId?: string | null;
+  onFocusPersonChange?: (personId: string | null) => void;
   height?: number;
   caption?: string;
 }
@@ -28,11 +38,72 @@ interface Bounds {
 
 interface HitMarker {
   id: string;
-  kind: 'candidate' | 'person';
+  kind: 'candidate' | 'person' | 'destination';
   x: number;
   y: number;
   radius: number;
+  rect?: { x: number; y: number; w: number; h: number };
 }
+
+type DestPalette = {
+  pinTop: string;
+  pinBottom: string;
+  outerRing: string;
+  starFill: string;
+  pulseRgb: string;
+  glowRgb: string;
+  badgeBg: string;
+  badgeBorder: string;
+  tagBg: string;
+  tagText: string;
+  legendColor: string;
+  defaultTag: string;
+};
+
+const DEST_PALETTES: Record<DestinationKind, DestPalette> = {
+  confirmed: {
+    pinTop: '#10b981',
+    pinBottom: '#047857',
+    outerRing: '#fbbf24',
+    starFill: '#fef08a',
+    pulseRgb: '16, 185, 129',
+    glowRgb: '251, 191, 36',
+    badgeBg: '#064e3b',
+    badgeBorder: '#fbbf24',
+    tagBg: '#fbbf24',
+    tagText: '#064e3b',
+    legendColor: '#059669',
+    defaultTag: '확정 장소',
+  },
+  place: {
+    pinTop: '#ff6b35',
+    pinBottom: '#e11d48',
+    outerRing: '#fde047',
+    starFill: '#ffffff',
+    pulseRgb: '244, 63, 94',
+    glowRgb: '251, 146, 60',
+    badgeBg: '#9f1239',
+    badgeBorder: '#fda4af',
+    tagBg: '#fef08a',
+    tagText: '#881337',
+    legendColor: '#e11d48',
+    defaultTag: '약속장소',
+  },
+  area: {
+    pinTop: '#3b82f6',
+    pinBottom: '#1d4ed8',
+    outerRing: '#fbbf24',
+    starFill: '#fef08a',
+    pulseRgb: '37, 99, 235',
+    glowRgb: '59, 130, 246',
+    badgeBg: '#1e3a8a',
+    badgeBorder: '#93c5fd',
+    tagBg: '#fbbf24',
+    tagText: '#1e3a8a',
+    legendColor: '#2563eb',
+    defaultTag: '추천 지역',
+  },
+};
 
 function drawPill(
   ctx: CanvasRenderingContext2D,
@@ -50,6 +121,50 @@ function drawPill(
   ctx.arcTo(x, y + h, x, y, rad);
   ctx.arcTo(x, y, x + w, y, rad);
   ctx.closePath();
+}
+
+function drawStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number
+) {
+  const spikes = 5;
+  let rot = -Math.PI / 2;
+  const step = Math.PI / spikes;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerR);
+  for (let i = 0; i < spikes; i += 1) {
+    ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+    rot += step;
+    ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+    rot += step;
+  }
+  ctx.closePath();
+}
+
+function drawSparkle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+  alpha: number
+) {
+  if (alpha <= 0.04) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - size);
+  ctx.quadraticCurveTo(cx, cy, cx + size, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy + size);
+  ctx.quadraticCurveTo(cx, cy, cx - size, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy - size);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function colorFor(colorId?: string) {
@@ -74,44 +189,79 @@ function computeBounds(points: Coordinates[]): Bounds {
   const midX = (minX + maxX) / 2;
   const midY = (minY + maxY) / 2;
 
-  minX = midX - spanX * 0.68;
-  maxX = midX + spanX * 0.68;
-  minY = midY - spanY * 0.72;
-  maxY = midY + spanY * 0.72;
+  minX = midX - spanX * 0.7;
+  maxX = midX + spanX * 0.7;
+  minY = midY - spanY * 0.74;
+  maxY = midY + spanY * 0.74;
 
   return { minX, maxX, minY, maxY, scaleX };
 }
 
 /**
  * 60fps HiDPI 인터랙티브 위치·경로 시각화 Canvas.
+ * - 약속장소(목적지)를 참가자 핀과 확연히 차별화된 대형 별(★) 마커 + 바운스·이중 소나 파동·회전 타겟 링·스파클 애니메이션으로 강조
+ * - 약속장소 핀 또는 우상단 '카카오맵 ↗' 탭으로 실제 지도 바로가기 지원
  * - 참가자 핀 탭 시 해당 사람의 경로만 선명하게 강조 + 출발지·수단·거리·소요시간 말풍선 표시
  * - 후보 번호 핀 탭 시 즉시 해당 후보 비교 전환
- * - 목적지 기준 등시간대(Fairness Zone) 동심원 시각화
  * - 라이트/다크 테마 전환 시 야간 카토그래피 팔레트 자동 동기화
  */
 export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
   people,
   destination,
+  destinationKind = 'area',
+  destinationBadge,
+  destinationMapHref,
+  expandHref,
   routes,
   candidates,
   onSelectCandidate,
-  height = 208,
+  focusedPersonId: controlledFocusId,
+  onFocusPersonChange,
+  height = 220,
   caption,
 }: InteractiveRouteMapProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [focusedPersonId, setFocusedPersonId] = useState<string | null>(null);
+  const [internalFocusId, setInternalFocusId] = useState<string | null>(null);
+  const [destFocused, setDestFocused] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>('light');
+
+  const isControlled = controlledFocusId !== undefined;
+  const focusedPersonId = isControlled ? controlledFocusId : internalFocusId;
+
+  const setFocusedPersonId = (next: string | null) => {
+    if (!isControlled) setInternalFocusId(next);
+    onFocusPersonChange?.(next);
+    if (next) setDestFocused(false);
+  };
+
+  const palette = DEST_PALETTES[destinationKind];
+  const badgeText = destinationBadge ?? palette.defaultTag;
 
   const latestRef = useRef({
     people,
     destination,
+    destinationKind,
+    badgeText,
+    hasMapHref: Boolean(destinationMapHref),
     routes,
     candidates,
     focusedPersonId,
+    destFocused,
     theme,
   });
-  latestRef.current = { people, destination, routes, candidates, focusedPersonId, theme };
+  latestRef.current = {
+    people,
+    destination,
+    destinationKind,
+    badgeText,
+    hasMapHref: Boolean(destinationMapHref),
+    routes,
+    candidates,
+    focusedPersonId,
+    destFocused,
+    theme,
+  };
 
   useEffect(() => {
     setTheme(resolveCurrentTheme());
@@ -123,9 +273,10 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
   // 참가자가 삭제되면 포커스 해제
   useEffect(() => {
     if (focusedPersonId && !people.some((p) => p.id === focusedPersonId)) {
-      setFocusedPersonId(null);
+      if (!isControlled) setInternalFocusId(null);
+      onFocusPersonChange?.(null);
     }
-  }, [people, focusedPersonId]);
+  }, [people, focusedPersonId, isControlled, onFocusPersonChange]);
 
   const stateRef = useRef<{
     width: number;
@@ -186,12 +337,17 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
       const {
         people: ps,
         destination: dest,
+        destinationKind: dKind,
+        badgeText: dBadge,
+        hasMapHref,
         routes: rts,
         candidates: cands,
         focusedPersonId: focusId,
+        destFocused: isDestFocus,
         theme: mode,
       } = latestRef.current;
       const dark = mode === 'dark';
+      const pal = DEST_PALETTES[dKind];
       const w = st.width;
       const h = st.height;
 
@@ -231,53 +387,76 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
       }
 
       const b = st.bounds;
-      const padX = 32;
-      const padY = 28;
+      const padX = 34;
+      const padTop = dest ? 52 : 30;
+      const padBottom = dest ? 42 : 30;
       const spanX = Math.max(b.maxX - b.minX, 1e-6);
       const spanY = Math.max(b.maxY - b.minY, 1e-6);
-      const scale = Math.min((w - padX * 2) / spanX, (h - padY * 2) / spanY);
+      const availW = Math.max(120, w - padX * 2);
+      const availH = Math.max(80, h - padTop - padBottom);
+      const scale = Math.min(availW / spanX, availH / spanY);
       const offX = (w - spanX * scale) / 2;
-      const offY = (h - spanY * scale) / 2;
+      const offTop = padTop + (availH - spanY * scale) / 2;
 
       const project = (pt: Coordinates) => ({
         x: offX + (pt.lng * b.scaleX - b.minX) * scale,
-        y: h - offY - (pt.lat - b.minY) * scale,
+        y: offTop + (b.maxY - pt.lat) * scale,
       });
 
       // 1. Background surface (Light vs Dark Cartography)
       const bg = ctx.createLinearGradient(0, 0, w, h);
       if (dark) {
-        bg.addColorStop(0, '#0f182c');
-        bg.addColorStop(0.55, '#111b31');
-        bg.addColorStop(1, '#0d1528');
+        bg.addColorStop(0, '#0d1629');
+        bg.addColorStop(0.55, '#111c33');
+        bg.addColorStop(1, '#0c1426');
       } else {
-        bg.addColorStop(0, '#f3f7ff');
+        bg.addColorStop(0, '#f2f6ff');
         bg.addColorStop(0.55, '#f8fafc');
-        bg.addColorStop(1, '#eef4ff');
+        bg.addColorStop(1, '#ecf2ff');
       }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
       // 2. Subtle dot matrix grid
-      ctx.fillStyle = dark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.25)';
+      ctx.fillStyle = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.24)';
       const step = 24;
       for (let gx = 16; gx < w; gx += step) {
         for (let gy = 16; gy < h; gy += step) {
           ctx.beginPath();
-          ctx.arc(gx, gy, 0.9, 0, Math.PI * 2);
+          ctx.arc(gx, gy, 0.85, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 3. Target focus fairness concentric rings + animated pulse
+      // 3. Target spotlight aura + rotating target reticle + staggered dual sonar pulses
       const focusPt = project({ lat: st.targetLat, lng: st.targetLng });
 
-      // Subtle static fairness zone rings (Isochrone-inspired visual anchor)
+      // Radial spotlight aura around the meeting point
+      const auraR = dest ? 64 : 44;
+      const aura = ctx.createRadialGradient(
+        focusPt.x,
+        focusPt.y,
+        4,
+        focusPt.x,
+        focusPt.y,
+        auraR
+      );
+      aura.addColorStop(0, `rgba(${pal.glowRgb}, ${dark ? 0.24 : 0.2})`);
+      aura.addColorStop(0.55, `rgba(${pal.pulseRgb}, ${dark ? 0.1 : 0.08})`);
+      aura.addColorStop(1, `rgba(${pal.pulseRgb}, 0)`);
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(focusPt.x, focusPt.y, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle fairness zone concentric rings
       ctx.save();
       ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = dark ? 'rgba(96, 165, 250, 0.16)' : 'rgba(37, 99, 235, 0.14)';
+      ctx.strokeStyle = dark
+        ? `rgba(${pal.pulseRgb}, 0.22)`
+        : `rgba(${pal.pulseRgb}, 0.17)`;
       ctx.lineWidth = 1;
-      for (const r of [38, 72]) {
+      for (const r of [42, 76]) {
         ctx.beginPath();
         ctx.arc(focusPt.x, focusPt.y, r, 0, Math.PI * 2);
         ctx.stroke();
@@ -285,16 +464,43 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
       ctx.setLineDash([]);
       ctx.restore();
 
-      const pulse = reducedMotion ? 0.45 : (now % 2600) / 2600;
-      const waveR = 16 + pulse * 40;
-      const waveA = (1 - pulse) * 0.26;
-      ctx.beginPath();
-      ctx.arc(focusPt.x, focusPt.y, waveR, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(59, 130, 246, ${waveA * 0.42})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(59, 130, 246, ${waveA})`;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
+      // Rotating compass/target reticle directly around the destination anchor
+      if (dest) {
+        const angle = reducedMotion ? 0 : (now * 0.00055) % (Math.PI * 2);
+        ctx.save();
+        ctx.translate(focusPt.x, focusPt.y);
+        ctx.rotate(angle);
+        ctx.strokeStyle = `rgba(${pal.pulseRgb}, ${dark ? 0.55 : 0.45})`;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // 4 cardinal ticks
+        for (let k = 0; k < 4; k += 1) {
+          const a = (k * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+          ctx.lineTo(Math.cos(a) * 24, Math.sin(a) * 24);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Dual staggered sonar beacon pulses
+      const pulsePhases = reducedMotion ? [0.32, 0.72] : [(now % 2400) / 2400, ((now + 1200) % 2400) / 2400];
+      for (const phase of pulsePhases) {
+        const waveR = 14 + phase * (dest ? 46 : 36);
+        const waveA = (1 - phase) * (dest ? 0.34 : 0.24);
+        ctx.beginPath();
+        ctx.arc(focusPt.x, focusPt.y, waveR, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${pal.pulseRgb}, ${waveA * 0.32})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${pal.pulseRgb}, ${waveA})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
 
       // 4. Curved participant trajectories
       const routeByPerson = new Map((rts ?? []).map((r) => [r.participantId, r]));
@@ -319,7 +525,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         ctx.moveTo(pt.x, pt.y);
         ctx.quadraticCurveTo(cx, cy, focusPt.x, focusPt.y);
         ctx.strokeStyle = themeCol.text;
-        ctx.globalAlpha = isFocused ? 0.92 : dimmed ? 0.12 : dest ? 0.4 : 0.26;
+        ctx.globalAlpha = isFocused ? 0.92 : dimmed ? 0.12 : isDestFocus ? 0.52 : dest ? 0.38 : 0.26;
         ctx.lineWidth = isFocused ? 3 : dest ? 2 : 1.5;
         if (person.transport === 'walk' || !dest) {
           ctx.setLineDash([4, 4]);
@@ -340,37 +546,37 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
 
           ctx.globalAlpha = Math.sin(t * Math.PI) * 0.95;
           ctx.beginPath();
-          ctx.arc(px, py, isFocused ? 3.8 : 3, 0, Math.PI * 2);
+          ctx.arc(px, py, isFocused ? 3.8 : 2.9, 0, Math.PI * 2);
           ctx.fillStyle = themeCol.text;
           ctx.fill();
         }
         ctx.restore();
       });
 
-      // 5. Secondary candidate markers
+      // 5. Secondary candidate markers (subdued numbered circles so primary destination dominates)
       const nextHits: HitMarker[] = [];
       if (cands && cands.length > 1) {
         cands.forEach((cand, idx) => {
           if (dest && cand.candidate.id === dest.id) return;
           const cp = project(cand.candidate);
-          nextHits.push({ id: cand.candidate.id, kind: 'candidate', x: cp.x, y: cp.y, radius: 17 });
+          nextHits.push({ id: cand.candidate.id, kind: 'candidate', x: cp.x, y: cp.y, radius: 16 });
           const hovered = st.hoveredKey === `candidate:${cand.candidate.id}`;
 
           ctx.save();
           ctx.beginPath();
-          ctx.arc(cp.x, cp.y, hovered ? 10.5 : 8.8, 0, Math.PI * 2);
+          ctx.arc(cp.x, cp.y, hovered ? 10 : 8.4, 0, Math.PI * 2);
           ctx.fillStyle = dark ? '#1e293b' : '#ffffff';
-          ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
-          ctx.shadowBlur = 6;
-          ctx.shadowOffsetY = 2;
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.2)';
+          ctx.shadowBlur = 5;
+          ctx.shadowOffsetY = 1.5;
           ctx.fill();
           ctx.shadowColor = 'transparent';
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.5;
           ctx.strokeStyle = hovered ? '#3b82f6' : dark ? '#64748b' : '#94a3b8';
           ctx.stroke();
 
           ctx.font = '800 9.5px sans-serif';
-          ctx.fillStyle = hovered ? '#3b82f6' : dark ? '#e2e8f0' : '#475569';
+          ctx.fillStyle = hovered ? '#3b82f6' : dark ? '#cbd5e1' : '#64748b';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(String(idx + 1), cp.x, cp.y + 0.5);
@@ -378,11 +584,11 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         });
       }
 
-      // 6. Participant pins (clickable for focus highlight!)
+      // 6. Participant pins (compact circular initial avatars)
       ps.forEach((person) => {
         const themeCol = colorFor(person.color);
         const pt = project(person.origin);
-        nextHits.push({ id: person.id, kind: 'person', x: pt.x, y: pt.y, radius: 18 });
+        nextHits.push({ id: person.id, kind: 'person', x: pt.x, y: pt.y, radius: 17 });
 
         const route = routeByPerson.get(person.id);
         const isFocused = focusId === person.id;
@@ -390,28 +596,28 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         const hovered = st.hoveredKey === `person:${person.id}`;
 
         ctx.save();
-        ctx.globalAlpha = dimmed ? 0.35 : 1;
+        ctx.globalAlpha = dimmed ? 0.34 : 1;
 
         if (isFocused) {
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 17, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, 16, 0, Math.PI * 2);
           ctx.fillStyle = `${themeCol.text}33`;
           ctx.fill();
         }
 
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, isFocused ? 12 : hovered ? 11.2 : 10.2, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, isFocused ? 11.4 : hovered ? 10.6 : 9.6, 0, Math.PI * 2);
         ctx.fillStyle = themeCol.text;
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
-        ctx.shadowBlur = isFocused ? 10 : 6;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+        ctx.shadowBlur = isFocused ? 9 : 5;
         ctx.shadowOffsetY = 2;
         ctx.fill();
         ctx.shadowColor = 'transparent';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.2;
         ctx.strokeStyle = dark ? '#0f172a' : '#ffffff';
         ctx.stroke();
 
-        ctx.font = '800 9.5px sans-serif';
+        ctx.font = '800 9px sans-serif';
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -420,23 +626,23 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         const etaStr =
           route && route.status === 'ok' ? ` ${minutesText(route.durationMinutes)}` : '';
         const text = `${person.name.slice(0, 5)}${etaStr}`;
-        ctx.font = '700 10px sans-serif';
+        ctx.font = '700 9.5px sans-serif';
         const tw = ctx.measureText(text).width;
-        const pillW = tw + 11;
-        const pillH = 17;
-        const placeAbove = pt.y > h - 34;
-        const ly = placeAbove ? pt.y - 21 : pt.y + 20;
+        const pillW = tw + 10;
+        const pillH = 16;
+        const placeAbove = pt.y > h - 38;
+        const ly = placeAbove ? pt.y - 19 : pt.y + 18.5;
         const lx = Math.max(pillW / 2 + 6, Math.min(w - pillW / 2 - 6, pt.x));
 
-        drawPill(ctx, lx - pillW / 2, ly - pillH / 2, pillW, pillH, 8.5);
+        drawPill(ctx, lx - pillW / 2, ly - pillH / 2, pillW, pillH, 8);
         ctx.fillStyle = isFocused
           ? themeCol.text
           : dark
-            ? 'rgba(19, 28, 49, 0.94)'
-            : 'rgba(255, 255, 255, 0.94)';
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetY = 1.5;
+            ? 'rgba(19, 28, 49, 0.92)'
+            : 'rgba(255, 255, 255, 0.92)';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 1;
         ctx.fill();
         ctx.shadowColor = 'transparent';
         ctx.lineWidth = 1;
@@ -447,77 +653,200 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
             : 'rgba(226, 232, 240, 0.95)';
         ctx.stroke();
 
-        ctx.fillStyle = isFocused ? '#ffffff' : dark ? '#f1f5f9' : '#1e293b';
+        ctx.fillStyle = isFocused ? '#ffffff' : dark ? '#f1f5f9' : '#334155';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(text, lx, ly + 0.5);
         ctx.restore();
       });
 
-      st.hits = nextHits;
-
-      // 7. Focal Destination Pin
+      // 7. HERO Destination Marker — unmistakable star-shield pin + floating bounce + sparkles + 2-tone callout
       ctx.save();
       if (dest) {
+        const destHover = st.hoveredKey === `destination:${dest.id}`;
+        const bob = reducedMotion ? 0 : Math.sin(now / 360) * 3.8;
+        const pinScale = destHover || isDestFocus ? 1.08 : 1;
+        const lift = 2.5 + Math.max(0, -bob) + (destHover || isDestFocus ? 2 : 0);
+        const pinTipY = focusPt.y + 1 + bob;
+
+        // Ground contact ellipse shadow (breathes inversely with float height)
+        const shadowScale = Math.max(0.74, 1 - lift * 0.035);
         ctx.beginPath();
-        ctx.ellipse(focusPt.x, focusPt.y + 3, 8, 3, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(37, 99, 235, 0.25)';
+        ctx.ellipse(focusPt.x, focusPt.y + 4, 12 * shadowScale, 4.2 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${pal.pulseRgb}, ${dark ? 0.42 : 0.3})`;
         ctx.fill();
 
+        // Anchor center dot on ground coordinate
         ctx.beginPath();
-        ctx.moveTo(focusPt.x, focusPt.y + 2);
-        ctx.bezierCurveTo(
-          focusPt.x - 12,
-          focusPt.y - 9,
-          focusPt.x - 12,
-          focusPt.y - 24,
-          focusPt.x,
-          focusPt.y - 24
-        );
-        ctx.bezierCurveTo(
-          focusPt.x + 12,
-          focusPt.y - 24,
-          focusPt.x + 12,
-          focusPt.y - 9,
-          focusPt.x,
-          focusPt.y + 2
-        );
+        ctx.arc(focusPt.x, focusPt.y + 2, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = pal.outerRing;
+        ctx.fill();
+
+        // Scaled floating pin body
+        ctx.save();
+        ctx.translate(focusPt.x, pinTipY);
+        ctx.scale(pinScale, pinScale);
+
+        // Outer teardrop body (larger & distinct from circular participant pins)
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-16.5, -13, -17.5, -34, 0, -34);
+        ctx.bezierCurveTo(17.5, -34, 16.5, -13, 0, 0);
         ctx.closePath();
-        ctx.fillStyle = '#2563eb';
-        ctx.shadowColor = 'rgba(37, 99, 235, 0.45)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 3;
+
+        const pinGrad = ctx.createLinearGradient(0, -34, 0, 0);
+        pinGrad.addColorStop(0, pal.pinTop);
+        pinGrad.addColorStop(1, pal.pinBottom);
+        ctx.fillStyle = pinGrad;
+        ctx.shadowColor = `rgba(${pal.pulseRgb}, 0.52)`;
+        ctx.shadowBlur = destHover || isDestFocus ? 16 : 12;
+        ctx.shadowOffsetY = 4;
         ctx.fill();
         ctx.shadowColor = 'transparent';
-        ctx.lineWidth = 2;
+
+        // High-contrast golden outer border + crisp inner white stroke
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = pal.outerRing;
+        ctx.stroke();
+        ctx.lineWidth = 1.4;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
 
+        // Subtle glossy top highlight
         ctx.beginPath();
-        ctx.arc(focusPt.x, focusPt.y - 14, 4, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
+        ctx.ellipse(-4.5, -26.5, 4.5, 2.3, -0.45, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
         ctx.fill();
 
-        const destText = dest.name.length > 14 ? `${dest.name.slice(0, 13)}…` : dest.name;
-        ctx.font = '800 11px sans-serif';
-        const dtw = ctx.measureText(destText).width;
-        const dpW = dtw + 15;
-        const dpH = 21;
-        const dxClamped = Math.max(dpW / 2 + 8, Math.min(w - dpW / 2 - 8, focusPt.x));
-        const dyPos = Math.min(h - 14, focusPt.y + 17);
-
-        drawPill(ctx, dxClamped - dpW / 2, dyPos - dpH / 2, dpW, dpH, 10.5);
-        ctx.fillStyle = '#1d4ed8';
-        ctx.shadowColor = 'rgba(37, 99, 235, 0.34)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 2;
+        // Prominent 5-point star emblem inside the pin head
+        drawStar(ctx, 0, -20.5, 7.6, 3.4);
+        ctx.fillStyle = pal.starFill;
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1;
         ctx.fill();
         ctx.shadowColor = 'transparent';
 
-        ctx.fillStyle = '#ffffff';
+        // Twinkling 4-point sparkles around the hero pin
+        const sp1 = reducedMotion ? 0.85 : 0.35 + 0.65 * Math.max(0, Math.sin(now / 420));
+        const sp2 = reducedMotion ? 0.7 : 0.25 + 0.75 * Math.max(0, Math.sin(now / 420 + 2.1));
+        const sp3 = reducedMotion ? 0.65 : 0.2 + 0.8 * Math.max(0, Math.sin(now / 520 + 4.2));
+        drawSparkle(ctx, -18, -31, 4.2, pal.outerRing, sp1);
+        drawSparkle(ctx, 18.5, -26, 3.6, '#ffffff', sp2);
+        drawSparkle(ctx, 13.5, -36, 3, pal.outerRing, sp3);
+
+        ctx.restore();
+
+        // Prominent 2-part high-contrast callout pill: [★ TAG] Place Name ↗
+        const nameLabel = dest.name.length > 13 ? `${dest.name.slice(0, 12)}…` : dest.name;
+        const tagLabel = `★ ${dBadge}`;
+        ctx.font = '800 9.5px sans-serif';
+        const tagW = ctx.measureText(tagLabel).width + 11;
+        ctx.font = '800 11.5px sans-serif';
+        const nameW = ctx.measureText(nameLabel).width;
+        const arrowW = hasMapHref ? 13 : 0;
+
+        const calloutH = 25;
+        const calloutW = Math.min(w - 16, tagW + nameW + arrowW + 18);
+        // Smart placement: evaluate (below/above) x (center/right/left) to keep all participant pins unobstructed
+        const belowY = Math.min(h - calloutH - 32, focusPt.y + 11);
+        const aboveY = Math.max(40, focusPt.y - 67);
+        const clampX = (x: number) => Math.max(8, Math.min(w - calloutW - 8, x));
+        const xCandidates = [
+          clampX(focusPt.x - calloutW / 2),
+          clampX(focusPt.x - calloutW * 0.15),
+          clampX(focusPt.x - calloutW * 0.85),
+          w - calloutW - 8,
+          8,
+        ];
+        const scoreRect = (rx: number, ry: number, baseBias: number) => {
+          let score = baseBias;
+          if (ry < 40) score += 6;
+          if (ry + calloutH > h - 30) score += 6;
+          for (const person of ps) {
+            const pp = project(person.origin);
+            // Check overlap with both participant circle AND its label pill
+            if (pp.x >= rx - 14 && pp.x <= rx + calloutW + 14 && pp.y >= ry - 14 && pp.y <= ry + calloutH + 14) {
+              score += 4;
+            }
+            const labelY = pp.y > h - 38 ? pp.y - 19 : pp.y + 18.5;
+            if (pp.x >= rx - 24 && pp.x <= rx + calloutW + 24 && labelY >= ry - 10 && labelY <= ry + calloutH + 10) {
+              score += 2;
+            }
+          }
+          return score;
+        };
+
+        let bestX = xCandidates[0];
+        let bestY = belowY;
+        let bestScore = Infinity;
+        const yCandidates: [number, number][] = [
+          [belowY, focusPt.y > h - 54 ? 3 : 0],
+          [aboveY, focusPt.y < 104 ? 3 : 0.4],
+        ];
+        for (const [cyTop, yBias] of yCandidates) {
+          xCandidates.forEach((cxLeft, xi) => {
+            const s = scoreRect(cxLeft, cyTop, yBias + xi * 0.25);
+            if (s < bestScore) {
+              bestScore = s;
+              bestX = cxLeft;
+              bestY = cyTop;
+            }
+          });
+        }
+        const calloutX = bestX;
+        const calloutY = bestY;
+
+        drawPill(ctx, calloutX, calloutY, calloutW, calloutH, 12.5);
+        ctx.fillStyle = pal.badgeBg;
+        ctx.shadowColor = `rgba(${pal.pulseRgb}, 0.42)`;
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 3;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = pal.badgeBorder;
+        ctx.stroke();
+
+        // Inner highlight tag pill ([★ 확정 장소] / [★ 약속장소])
+        const tagX = calloutX + 4;
+        const tagY = calloutY + 3.5;
+        const tagH = calloutH - 7;
+        drawPill(ctx, tagX, tagY, tagW, tagH, 9);
+        ctx.fillStyle = pal.tagBg;
+        ctx.fill();
+
+        ctx.font = '800 9.5px sans-serif';
+        ctx.fillStyle = pal.tagText;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(destText, dxClamped, dyPos + 0.5);
+        ctx.fillText(tagLabel, tagX + tagW / 2, calloutY + calloutH / 2 + 0.5);
+
+        // Destination place name
+        ctx.font = '800 11.5px sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const textX = tagX + tagW + 6;
+        ctx.fillText(nameLabel, textX, calloutY + calloutH / 2 + 0.5);
+
+        // Map affordance arrow
+        if (hasMapHref) {
+          ctx.font = '800 11px sans-serif';
+          ctx.fillStyle = pal.outerRing;
+          ctx.textAlign = 'right';
+          ctx.fillText('↗', calloutX + calloutW - 7, calloutY + calloutH / 2 + 0.5);
+        }
+
+        // Register clickable hit zone on BOTH the large pin AND the callout pill
+        nextHits.push({
+          id: dest.id,
+          kind: 'destination',
+          x: focusPt.x,
+          y: focusPt.y - 17,
+          radius: 24,
+          rect: { x: calloutX, y: calloutY, w: calloutW, h: calloutH },
+        });
       } else {
         ctx.beginPath();
         ctx.arc(focusPt.x, focusPt.y, 7.5, 0, Math.PI * 2);
@@ -540,6 +869,8 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
       }
       ctx.restore();
 
+      st.hits = nextHits;
+
       if (!reducedMotion) {
         rafId = requestAnimationFrame(draw);
       }
@@ -552,20 +883,44 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
       ro.disconnect();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [height, people, destination, routes, candidates, focusedPersonId, theme]);
+  }, [
+    height,
+    people,
+    destination,
+    destinationKind,
+    badgeText,
+    destinationMapHref,
+    routes,
+    candidates,
+    focusedPersonId,
+    destFocused,
+    theme,
+  ]);
 
   const handlePointer = (event: React.PointerEvent<HTMLCanvasElement>, mode: 'move' | 'down') => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
-    // Check participant pins first, then candidate markers
-    const hit = [...stateRef.current.hits]
-      .reverse()
-      .find((m) => Math.hypot(x - m.x, y - m.y) <= m.radius);
+    const hit = [...stateRef.current.hits].reverse().find((m) => {
+      if (Math.hypot(x - m.x, y - m.y) <= m.radius) return true;
+      if (m.rect) {
+        return (
+          x >= m.rect.x &&
+          x <= m.rect.x + m.rect.w &&
+          y >= m.rect.y &&
+          y <= m.rect.y + m.rect.h
+        );
+      }
+      return false;
+    });
 
     if (mode === 'move') {
-      const usable = hit && (hit.kind === 'person' || Boolean(onSelectCandidate));
+      const usable =
+        hit &&
+        (hit.kind === 'person' ||
+          hit.kind === 'destination' ||
+          Boolean(onSelectCandidate));
       stateRef.current.hoveredKey = usable ? `${hit.kind}:${hit.id}` : null;
       event.currentTarget.style.cursor = usable ? 'pointer' : 'default';
       return;
@@ -573,15 +928,26 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
 
     if (!hit) {
       if (focusedPersonId) setFocusedPersonId(null);
+      if (destFocused) setDestFocused(false);
       return;
     }
 
-    if (hit.kind === 'person') {
+    if (hit.kind === 'destination') {
+      haptic('medium');
+      setFocusedPersonId(null);
+      if (destFocused && destinationMapHref) {
+        window.open(destinationMapHref, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      setDestFocused((prev) => !prev);
+    } else if (hit.kind === 'person') {
       haptic('light');
-      setFocusedPersonId((prev) => (prev === hit.id ? null : hit.id));
+      setDestFocused(false);
+      setFocusedPersonId(focusedPersonId === hit.id ? null : hit.id);
     } else if (hit.kind === 'candidate' && onSelectCandidate) {
       haptic('light');
       setFocusedPersonId(null);
+      setDestFocused(false);
       onSelectCandidate(hit.id);
     }
   };
@@ -595,6 +961,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
     : '';
 
   const hasMultipleCandidates = (candidates?.length ?? 0) > 1 && Boolean(onSelectCandidate);
+  const dark = theme === 'dark';
 
   return (
     <figure style={{ margin: '12px 0 0' }}>
@@ -607,7 +974,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
           borderRadius: 16,
           overflow: 'hidden',
           border: '1px solid var(--border)',
-          background: theme === 'dark' ? '#0f182c' : '#f3f7ff',
+          background: dark ? '#0d1629' : '#f2f6ff',
         }}
       >
         <canvas
@@ -615,7 +982,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
           role="img"
           aria-label={
             destination
-              ? `${people.map((p) => p.name).join(', ')} 출발지와 ${destination.name} 위치 관계`
+              ? `${people.map((p) => p.name).join(', ')} 출발지와 약속장소 ${destination.name} 위치 관계`
               : `${people.map((p) => p.name).join(', ')} 출발지 분포 미리보기`
           }
           onPointerMove={(e) => handlePointer(e, 'move')}
@@ -623,22 +990,131 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
           style={{ display: 'block', width: '100%', height: '100%' }}
         />
 
+        {/* Top-left Legend: distinguishes Destination Star vs Participant Origin at a glance */}
+        {destination && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: 9,
+              left: 9,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '4px 9px',
+              borderRadius: 999,
+              background: dark ? 'rgba(15, 23, 42, 0.8)' : 'rgba(255, 255, 255, 0.88)',
+              border: dark ? '1px solid rgba(148, 163, 184, 0.22)' : '1px solid rgba(226, 232, 240, 0.95)',
+              backdropFilter: 'blur(8px)',
+              fontSize: 10.5,
+              fontWeight: 700,
+              color: dark ? '#e2e8f0' : '#334155',
+              pointerEvents: 'none',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: palette.legendColor }}>
+              <IconStar size={11} color={palette.legendColor} />
+              <span>{badgeText}</span>
+            </span>
+            <span style={{ opacity: 0.35 }}>·</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  background: '#64748b',
+                  display: 'inline-block',
+                }}
+              />
+              <span>출발지</span>
+            </span>
+          </div>
+        )}
+
+        {/* Top-right Quick Actions: Expand full map & Direct Kakao Map jump */}
+        {(expandHref || destinationMapHref) && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            {expandHref && (
+              <Link
+                href={expandHref}
+                aria-label="약속장소 지도 크게 보기"
+                title="약속장소 지도 크게 보기"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 28,
+                  height: 28,
+                  borderRadius: 9,
+                  background: dark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.92)',
+                  border: dark
+                    ? '1px solid rgba(148, 163, 184, 0.24)'
+                    : '1px solid rgba(203, 213, 225, 0.9)',
+                  color: dark ? '#e2e8f0' : '#334155',
+                  backdropFilter: 'blur(8px)',
+                  textDecoration: 'none',
+                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.1)',
+                }}
+              >
+                <IconExpand size={13} />
+              </Link>
+            )}
+            {destinationMapHref && (
+              <a
+                href={destinationMapHref}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="카카오맵에서 약속장소 바로 보기"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 28,
+                  padding: '0 9px',
+                  borderRadius: 9,
+                  background: palette.badgeBg,
+                  border: `1px solid ${palette.badgeBorder}`,
+                  color: '#ffffff',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  boxShadow: '0 4px 10px -2px rgba(15, 23, 42, 0.28)',
+                }}
+              >
+                <span>카카오맵</span>
+                <IconExternalLink size={11} color={palette.outerRing} />
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Bottom Interactive Context Bar */}
         {focusedPerson ? (
           <button
             type="button"
             onClick={() => setFocusedPersonId(null)}
             style={{
               position: 'absolute',
-              left: 10,
-              right: 10,
-              bottom: 9,
+              left: 9,
+              right: 9,
+              bottom: 8,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 8,
               padding: '6px 11px',
               borderRadius: 11,
-              background: 'rgba(15, 23, 42, 0.88)',
+              background: 'rgba(15, 23, 42, 0.9)',
               color: '#ffffff',
               fontSize: 11.5,
               fontWeight: 600,
@@ -658,13 +1134,88 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
             </span>
             <span style={{ opacity: 0.72, flexShrink: 0 }}>해제</span>
           </button>
+        ) : destFocused && destination ? (
+          <div
+            style={{
+              position: 'absolute',
+              left: 9,
+              right: 9,
+              bottom: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              padding: '6px 10px',
+              borderRadius: 11,
+              background: palette.badgeBg,
+              border: `1px solid ${palette.badgeBorder}`,
+              color: '#ffffff',
+              fontSize: 11.5,
+              fontWeight: 700,
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <IconStar size={12} color={palette.outerRing} />
+              <b style={{ flexShrink: 0 }}>{destination.name}</b>
+              <span style={{ opacity: 0.8, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {destination.address}
+              </span>
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              {destinationMapHref && (
+                <a
+                  href={destinationMapHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    padding: '3px 8px',
+                    borderRadius: 999,
+                    background: palette.tagBg,
+                    color: palette.tagText,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <span>지도 열기</span>
+                  <IconExternalLink size={10} />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setDestFocused(false)}
+                style={{
+                  background: 'transparent',
+                  color: 'rgba(255,255,255,0.78)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 4px',
+                }}
+              >
+                닫기
+              </button>
+            </div>
+          </div>
         ) : (
           <span
             aria-hidden="true"
             style={{
               position: 'absolute',
-              left: 10,
-              bottom: 9,
+              left: 9,
+              bottom: 8,
               padding: '3px 9px',
               borderRadius: 999,
               background: 'rgba(15, 23, 42, 0.72)',
@@ -675,7 +1226,11 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
               pointerEvents: 'none',
             }}
           >
-            {hasMultipleCandidates ? '핀을 눌러 경로·후보 비교' : '참가자 핀을 눌러 출발지 확인'}
+            {hasMultipleCandidates
+              ? '별(★) 핀으로 지도 확인 · 번호·참가자 핀 비교'
+              : destination
+                ? '별(★) 핀을 눌러 약속장소 확인 · 참가자 핀으로 경로 보기'
+                : '참가자 핀을 눌러 출발지 확인'}
           </span>
         )}
       </div>

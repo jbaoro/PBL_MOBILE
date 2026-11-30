@@ -14,6 +14,7 @@ import {
   IconCoffee,
   IconExternalLink,
   IconHeart,
+  IconMap,
   IconPhone,
   IconPin,
   IconUtensils,
@@ -368,10 +369,11 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
                     target="_blank"
                     rel="noreferrer"
                     className={styles.placePeekLink}
-                    title="카카오맵에서 사진·후기 미리보기"
+                    title="카카오맵에서 위치·후기 바로 보기"
                   >
-                    <span>후기·사진</span>
-                    <IconExternalLink size={11} />
+                    <IconMap size={11} />
+                    <span>지도·후기</span>
+                    <IconExternalLink size={10} />
                   </a>
                 )}
               </li>

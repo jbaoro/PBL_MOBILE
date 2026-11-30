@@ -21,30 +21,27 @@ import {
   IconPhone,
   IconPin,
   IconShare,
+  IconStarPin,
 } from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
-import { TravelTimeList } from '@/components/meeting/ResultBits';
+import { MiniMap, TravelTimeList } from '@/components/meeting/ResultBits';
 import { ConfettiBurst } from '@/components/ui/ConfettiBurst';
 import styles from '@/components/meeting/meeting.module.css';
 import { categoryText, minutesText } from '@/features/meeting/display';
-import { TOTAL_STEPS, meetingPath, stepNumber } from '@/features/meeting/model';
+import { TOTAL_STEPS, meetingMapPath, meetingPath, stepNumber } from '@/features/meeting/model';
 import {
   buildIcs,
   buildShareText,
   icsFileName,
   kakaoMapLink,
   kakaoRouteLink,
+  naverMapLink,
   scheduleText,
 } from '@/features/meeting/share';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { haptic } from '@/lib/platform/haptics';
 import { shareOrDownloadInvitationPng } from '@/lib/platform/invite-card';
 import { copyText, saveFile, shareText } from '@/lib/platform/share';
-
-function naverMapLink(name: string, address: string): string {
-  const q = `${name} ${address.split(' ').slice(0, 2).join(' ')}`.trim();
-  return `https://map.naver.com/v5/search/${encodeURIComponent(q)}`;
-}
 
 export default function DonePage({ params }: { params: { id: string } }) {
   const { meeting } = useMeetingStep(params.id, 'done');
@@ -148,20 +145,39 @@ export default function DonePage({ params }: { params: { id: string } }) {
               <span>{when}</span>
             </p>
           )}
-          <button
-            type="button"
-            className={styles.inviteImageBtn}
-            disabled={savingImage}
-            onClick={() => void saveInviteCard()}
-          >
-            <IconImage size={15} color="var(--primary)" />
-            <span>{savingImage ? '초대장 생성 중…' : '초대장 카드 이미지 저장·공유'}</span>
-          </button>
+          <div className={styles.doneHeroActions}>
+            <Link
+              href={meetingMapPath(meeting.id, 'done')}
+              className={styles.checkPlaceMapBtn}
+              onClick={() => haptic('medium')}
+            >
+              <span className={styles.pinFloatIcon} aria-hidden="true">
+                <IconStarPin size={18} color="#fef08a" starColor="#047857" />
+              </span>
+              <span>약속장소 확인하기</span>
+              <span className={styles.checkPlaceSub}>지도 바로가기</span>
+            </Link>
+            <button
+              type="button"
+              className={styles.inviteImageBtn}
+              disabled={savingImage}
+              onClick={() => void saveInviteCard()}
+            >
+              <IconImage size={15} color="var(--primary)" />
+              <span>{savingImage ? '초대장 생성 중…' : '초대장 카드 이미지 저장·공유'}</span>
+            </button>
+          </div>
         </div>
       </section>
 
       <section className={styles.detail} aria-labelledby="done-place">
-        <span className={styles.placeCategory}>{categoryText(place.category)}</span>
+        <div className={styles.donePlaceHeadRow}>
+          <span className={styles.placeCategory}>{categoryText(place.category)}</span>
+          <Link href={meetingMapPath(meeting.id, 'done')} className={styles.inlineMapJump}>
+            <IconMap size={12} />
+            <span>지도 크게 보기</span>
+          </Link>
+        </div>
         <h3 id="done-place" className={styles.donePlaceName}>
           {place.name}
         </h3>
@@ -186,6 +202,18 @@ export default function DonePage({ params }: { params: { id: string } }) {
             <a href={`tel:${place.phone}`}>{place.phone}</a>
           </p>
         )}
+
+        <MiniMap
+          people={meeting.participants}
+          destination={place}
+          destinationKind="confirmed"
+          destinationBadge="확정 약속장소"
+          destinationMapHref={kakaoMapLink(place)}
+          expandHref={meetingMapPath(meeting.id, 'done')}
+          routes={meeting.placeRoutes.routes}
+          height={224}
+        />
+
         <div className={styles.linkGrid}>
           <a
             className={flowStyles.secondary}
@@ -207,7 +235,7 @@ export default function DonePage({ params }: { params: { id: string } }) {
           </a>
           <a
             className={flowStyles.secondary}
-            href={naverMapLink(place.name, place.address)}
+            href={naverMapLink(place)}
             target="_blank"
             rel="noreferrer"
           >

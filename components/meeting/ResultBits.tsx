@@ -7,9 +7,10 @@
  */
 import React from 'react';
 import { AvatarInitial, TransportIcon } from './ParticipantBits';
-import { InteractiveRouteMap } from './InteractiveRouteMap';
+import { InteractiveRouteMap, type DestinationKind } from './InteractiveRouteMap';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { distanceText, minutesText } from '@/features/meeting/display';
+import { kakaoMapLink } from '@/features/meeting/share';
 import type { MeetingParticipant } from '@/features/meeting/model';
 import type { CandidateResult, Location, RouteResult } from '@/lib/meetpoint/types';
 import styles from './meeting.module.css';
@@ -17,13 +18,21 @@ import styles from './meeting.module.css';
 export function MiniMap({
   people,
   destination,
+  destinationKind = 'area',
+  destinationBadge,
+  destinationMapHref,
+  expandHref,
   routes,
   candidates,
   onSelectCandidate,
-  height = 204,
+  height = 220,
 }: {
   people: MeetingParticipant[];
   destination: Location;
+  destinationKind?: DestinationKind;
+  destinationBadge?: string;
+  destinationMapHref?: string;
+  expandHref?: string;
   routes?: RouteResult[];
   candidates?: CandidateResult[];
   onSelectCandidate?: (candidateId: string) => void;
@@ -33,11 +42,15 @@ export function MiniMap({
     <InteractiveRouteMap
       people={people}
       destination={destination}
+      destinationKind={destinationKind}
+      destinationBadge={destinationBadge}
+      destinationMapHref={destinationMapHref ?? kakaoMapLink(destination)}
+      expandHref={expandHref}
       routes={routes}
       candidates={candidates}
       onSelectCandidate={onSelectCandidate}
       height={height}
-      caption="실제 좌표 기준 위치 관계예요. 소요 시간은 카카오 실측 경로 기준이에요."
+      caption="실제 좌표 기준 위치 관계예요. 별(★) 핀이나 카카오맵 버튼으로 바로 지도를 열 수 있어요."
     />
   );
 }

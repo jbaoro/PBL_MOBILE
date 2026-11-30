@@ -14,10 +14,13 @@ import { useRouter } from 'next/navigation';
 import {
   IconClose,
   IconDuplicate,
+  IconExternalLink,
+  IconMap,
   IconPin,
   IconPlus,
   IconSearch,
   IconSparkles,
+  IconStarPin,
   IconUsers,
 } from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
@@ -26,6 +29,7 @@ import { PwaInstallButton } from '@/components/ui/PwaInstallButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
   TOTAL_STEPS,
+  meetingMapPath,
   meetingPath,
   meetingStatus,
   resumeStep,
@@ -33,7 +37,7 @@ import {
   type MeetingDraft,
   type MeetingStatus,
 } from '@/features/meeting/model';
-import { scheduleText } from '@/features/meeting/share';
+import { kakaoMapLink, scheduleText } from '@/features/meeting/share';
 import { meetingActions, useMeetingList, useMeetingStore } from '@/features/meeting/store';
 import { haptic } from '@/lib/platform/haptics';
 import styles from './home.module.css';
@@ -122,18 +126,57 @@ const MeetingCard = React.memo(function MeetingCard({
         </svg>
       </button>
 
-      {meeting.participants.length > 0 && (
+      {(meeting.participants.length > 0 || meeting.selectedPlace) && (
         <div className={styles.cardActions}>
-          <button
-            type="button"
-            className={styles.cardActionBtn}
-            onClick={() => onDuplicate(meeting)}
-            title="이 멤버 그대로 새 약속 만들기"
-            aria-label={`${meeting.title || '약속'} 멤버 그대로 새 약속 만들기`}
-          >
-            <IconDuplicate size={14} />
-            <span>이 멤버 그대로 새 약속</span>
-          </button>
+          {meeting.selectedPlace ? (
+            <>
+              <Link
+                href={meetingMapPath(meeting.id, 'home')}
+                className={styles.cardActionMapPrimary}
+                onClick={() => haptic('medium')}
+              >
+                <span className={styles.cardMapPinBounce} aria-hidden="true">
+                  <IconStarPin size={15} color="#fef08a" starColor="#047857" />
+                </span>
+                <span>약속장소 확인하기</span>
+              </Link>
+              <a
+                href={kakaoMapLink(meeting.selectedPlace)}
+                target="_blank"
+                rel="noreferrer"
+                className={styles.cardActionBtn}
+                title="카카오맵으로 바로 이동"
+              >
+                <IconMap size={13} color="var(--primary)" />
+                <span>카카오맵</span>
+                <IconExternalLink size={11} />
+              </a>
+            </>
+          ) : (
+            meeting.recommendation &&
+            meeting.recommendation.ranked.length > 0 && (
+              <Link
+                href={meetingMapPath(meeting.id, 'home')}
+                className={styles.cardActionMapSubtle}
+                onClick={() => haptic('light')}
+              >
+                <IconMap size={13} color="var(--primary)" />
+                <span>추천 지도 보기</span>
+              </Link>
+            )
+          )}
+          {meeting.participants.length > 0 && (
+            <button
+              type="button"
+              className={styles.cardActionBtn}
+              onClick={() => onDuplicate(meeting)}
+              title="이 멤버 그대로 새 약속 만들기"
+              aria-label={`${meeting.title || '약속'} 멤버 그대로 새 약속 만들기`}
+            >
+              <IconDuplicate size={13} />
+              <span>{meeting.selectedPlace ? '멤버 복제' : '이 멤버 그대로 새 약속'}</span>
+            </button>
+          )}
         </div>
       )}
     </li>

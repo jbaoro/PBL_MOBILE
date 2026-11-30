@@ -127,6 +127,9 @@ test('paths map each step to its screen', () => {
   assert.equal(model.meetingPath('m1'), '/meetings/m1');
   assert.equal(model.meetingPath('m1', 'participants'), '/meetings/m1/participants');
   assert.equal(model.meetingPath('m1', 'place'), '/meetings/m1/places/selected');
+  assert.equal(model.meetingMapPath('m1'), '/meetings/m1/map');
+  assert.equal(model.meetingMapPath('m1', 'home'), '/meetings/m1/map?from=home');
+  assert.equal(model.meetingMapPath('m1', 'done'), '/meetings/m1/map?from=done');
   assert.equal(model.stepNumber('info'), 1);
   assert.equal(model.stepNumber('done'), model.TOTAL_STEPS);
 });

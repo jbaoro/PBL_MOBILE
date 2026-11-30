@@ -1672,3 +1672,355 @@
   font-weight: 800;
   flex-shrink: 0;
 }
+
+/* ── 약속장소 확인하기 · 전용 지도 화면 · 강조 애니메이션 ─────── */
+
+@keyframes pinFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes beaconPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.pinFloatIcon {
+  display: inline-flex;
+  align-items: center;
+  animation: pinFloat 2.1s ease-in-out infinite;
+}
+
+.doneHeroActions {
+  margin-top: 12px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.doneHeroActions .inviteImageBtn {
+  margin-top: 0;
+  width: 100%;
+  max-width: 300px;
+}
+
+.checkPlaceMapBtn {
+  width: 100%;
+  max-width: 300px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  box-shadow: 0 12px 24px -8px rgba(5, 150, 105, 0.52);
+  transition: transform 0.14s var(--ease-spring), filter 0.16s ease;
+}
+
+.checkPlaceMapBtn:hover {
+  filter: brightness(1.05);
+}
+
+.checkPlaceMapBtn:active {
+  transform: scale(0.97);
+}
+
+.checkPlaceSub {
+  margin-left: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(254, 240, 138, 0.22);
+  border: 1px solid rgba(254, 240, 138, 0.45);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.donePlaceHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inlineMapJump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.inlineMapJump:hover {
+  filter: brightness(0.96);
+}
+
+.placeQuickMapRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.placeCheckMapBtn {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #ff6b35 0%, #e11d48 100%);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 8px 18px -6px rgba(225, 29, 72, 0.48);
+  transition: transform 0.14s var(--ease-spring), filter 0.15s ease;
+}
+
+.placeCheckMapBtn:hover {
+  filter: brightness(1.05);
+}
+
+.placeCheckMapBtn:active {
+  transform: scale(0.97);
+}
+
+.placeKakaoMapBtn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.headerMapLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mapHeroCard {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 14px 14px 16px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 14px;
+}
+
+.mapBannerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mapKindBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mapKindConfirmed {
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+}
+
+.mapKindPlace {
+  background: rgba(225, 29, 72, 0.12);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  color: #e11d48;
+}
+
+.mapKindArea {
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+}
+
+.beaconDot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.beaconDot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  animation: beaconPulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.mapMeetingTitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapChipBar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.mapChipBar::-webkit-scrollbar {
+  display: none;
+}
+
+.mapFocusChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-body);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mapFocusChipActive {
+  background: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--card-bg);
+}
+
+.mapChipTime {
+  font-size: 11.5px;
+  font-weight: 800;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.mapDestHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mapDestEmblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  animation: pinFloat 2.4s ease-in-out infinite;
+}
+
+.mapDestEmblemConfirmed {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 22px -6px rgba(5, 150, 105, 0.5);
+}
+
+.mapDestEmblemPlace {
+  background: linear-gradient(135deg, #ff6b35 0%, #e11d48 100%);
+  border: 2px solid #fde047;
+  box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.5);
+}
+
+.mapDestEmblemArea {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 22px -6px rgba(37, 99, 235, 0.5);
+}
+
+.mapDestInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mapDestName {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pinFloatIcon,
+  .beaconDot::after,
+  .mapDestEmblem {
+    animation: none;
+  }
+}

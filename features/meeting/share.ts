@@ -47,6 +47,12 @@ export function kakaoMapLink(place: Location): string {
   return place.url ?? `https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`;
 }
 
+/** 네이버지도 장소 검색 링크 */
+export function naverMapLink(place: Pick<Location, 'name' | 'address'>): string {
+  const q = `${place.name} ${place.address.split(' ').slice(0, 2).join(' ')}`.trim();
+  return `https://map.naver.com/v5/search/${encodeURIComponent(q)}`;
+}
+
 // ── 공유 글 ───────────────────────────────────────────────────
 
 /** 단톡방에 붙여 넣기 좋은 요약 글. 출발지 주소는 개인정보라 넣지 않는다. */

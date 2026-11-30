@@ -32,10 +32,12 @@ import {
 } from '@/features/meeting/display';
 import {
   TOTAL_STEPS,
+  meetingMapPath,
   meetingPath,
   stepNumber,
   type MeetingDraft,
 } from '@/features/meeting/model';
+import { kakaoMapLink } from '@/features/meeting/share';
 import { meetingActions } from '@/features/meeting/store';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { ApiError, isAbort, meetpointApi } from '@/lib/api/client';
@@ -173,9 +175,14 @@ function ActiveHeroCard({
       <MiniMap
         people={meeting.participants}
         destination={viewing.candidate}
+        destinationKind="area"
+        destinationBadge={rank === 1 ? '추천 1순위' : `${rank}순위 후보`}
+        destinationMapHref={kakaoMapLink(viewing.candidate)}
+        expandHref={meetingMapPath(meeting.id, 'recommend')}
         routes={viewing.routes}
         candidates={ranked}
         onSelectCandidate={onSelectCandidate}
+        height={224}
       />
     </section>
   );
