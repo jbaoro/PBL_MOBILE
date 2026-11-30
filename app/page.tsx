@@ -42,7 +42,7 @@ import {
   type MeetingDraft,
   type MeetingStatus,
 } from '@/features/meeting/model';
-import { kakaoMapLink, scheduleText } from '@/features/meeting/share';
+import { compactScheduleText, kakaoMapLink, scheduleText } from '@/features/meeting/share';
 import { meetingActions, useMeetingList, useMeetingStore } from '@/features/meeting/store';
 import { haptic } from '@/lib/platform/haptics';
 import styles from './home.module.css';
@@ -70,7 +70,7 @@ const MeetingCard = React.memo(function MeetingCard({
   const status = meetingStatus(meeting);
   const step = resumeStep(meeting);
   const stepIdx = stepNumber(step);
-  const schedule = scheduleText(meeting.scheduledAt);
+  const schedule = compactScheduleText(meeting.scheduledAt);
   const countdown = meetingCountdown(meeting.scheduledAt, now);
   const confirmedPlace = meeting.confirmedAt ? meeting.selectedPlace?.name : undefined;
   const progressRatio = status === 'confirmed' ? 1 : stepIdx / TOTAL_STEPS;
@@ -101,8 +101,10 @@ const MeetingCard = React.memo(function MeetingCard({
             {confirmedPlace ? (
               <span className={styles.cardPlace}>
                 <IconPin size={12} color="var(--accent-green)" />
-                {confirmedPlace}
-                {schedule ? ` · ${schedule}` : ''}
+                <span className={styles.cardPlaceText}>
+                  {confirmedPlace}
+                  {schedule ? ` · ${schedule}` : ''}
+                </span>
               </span>
             ) : (
               [schedule, `${meeting.participants.length}명 참여`].filter(Boolean).join(' · ')
@@ -370,7 +372,59 @@ export default function MeetingsHome() {
         </p>
       )}
 
-      <section aria-labelledby="saved-title">
+      {meetings.length === 1 && featured && featured.selectedPlace ? (
+        <section aria-label="확정 약속 빠른 관리">
+          <div className={styles.featuredQuickBar}>
+            <a
+              href={kakaoMapLink(featured.selectedPlace)}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.cardActionBtn}
+            >
+              <IconMap size={13} color="var(--primary)" />
+              <span>카카오맵</span>
+              <IconExternalLink size={11} />
+            </a>
+            <button
+              type="button"
+              className={styles.cardActionBtn}
+              onClick={() => handleDuplicate(featured)}
+            >
+              <IconDuplicate size={13} />
+              <span>이 멤버 그대로 새 약속</span>
+            </button>
+            <button
+              type="button"
+              className={styles.featuredDeleteBtn}
+              onClick={() => handleDelete(featured)}
+              aria-label={`${featured.title || '약속'} 삭제`}
+              title="약속 삭제"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6" />
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+              </svg>
+            </button>
+          </div>
+
+          <p className={styles.storageHint}>
+            약속 내역은 이 기기에 안전하게 저장되며 오프라인에서도 확인할 수 있어요.
+          </p>
+        </section>
+      ) : (
+        <section aria-labelledby="saved-title">
         <div className={styles.listTop}>
           <h3 id="saved-title" className={styles.sectionTitle}>
             저장된 약속 <span className={styles.sectionCount}>{meetings.length}</span>
@@ -455,6 +509,7 @@ export default function MeetingsHome() {
           약속 내역은 이 기기에 안전하게 저장되며 오프라인에서도 확인할 수 있어요.
         </p>
       </section>
+      )}
 
       {undoItem && (
         <div className={styles.undoBar} role="status" aria-live="polite">

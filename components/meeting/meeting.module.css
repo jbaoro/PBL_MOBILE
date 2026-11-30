@@ -613,19 +613,22 @@
 .sheetPanel {
   width: 100%;
   max-width: 460px;
-  max-height: 88dvh;
-  overflow-y: auto;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--card-bg);
   border-top: 1px solid var(--border-subtle);
   border-radius: 26px 26px 0 0;
-  padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  padding: 0;
   box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.22);
   animation: sheetSlideUp 0.26s var(--ease-spring) both;
   will-change: transform;
 }
 
 .sheetDragZone {
-  padding-top: 10px;
+  padding: 10px 20px 0;
+  flex-shrink: 0;
   touch-action: none;
   cursor: grab;
 }
@@ -639,26 +642,26 @@
   height: 4px;
   border-radius: 999px;
   background: var(--border);
-  margin: 0 auto 12px;
+  margin: 0 auto 10px;
 }
 
 .sheetHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .sheetHeader h2 {
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text-main);
 }
 
 .sheetClose {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--surface-subtle);
   color: var(--text-sub);
@@ -668,12 +671,32 @@
 }
 
 .sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  padding: 0 20px;
+}
+
+.sheetBody .field {
+  margin-bottom: 12px;
+}
+
+.sheetBody .segmentOption {
+  min-height: 60px;
+  padding: 7px 6px;
+  gap: 3px;
 }
 
 .sheetActions {
-  margin-top: 8px;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin: 4px -20px 0;
+  padding: 11px 20px calc(15px + env(safe-area-inset-bottom, 0px));
+  background: var(--card-bg);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   gap: 8px;
 }

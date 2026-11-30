@@ -551,6 +551,8 @@
 }
 
 .cardMeta {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
   color: var(--text-sub);
   white-space: nowrap;
@@ -562,8 +564,48 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   color: var(--accent-green);
   font-weight: 700;
+}
+
+.cardPlace svg {
+  flex-shrink: 0;
+}
+
+.cardPlaceText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.featuredQuickBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.featuredDeleteBtn {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.featuredDeleteBtn:hover {
+  background: var(--accent-red-bg);
+  color: var(--accent-red);
 }
 
 .miniBar {
@@ -628,4 +670,6 @@
   font-size: 12px;
   color: var(--text-muted);
   text-align: center;
+  word-break: keep-all;
+  text-wrap: balance;
 }

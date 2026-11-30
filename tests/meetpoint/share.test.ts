@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { MeetingDraft } from '../../features/meeting/model';
 import {
-  buildIcs, buildShareText, foldIcsLine, icsFileName, kakaoRouteLink, naverMapLink, parseSchedule, scheduleText,
+  buildIcs, buildShareText, compactScheduleText, foldIcsLine, icsFileName, kakaoRouteLink, naverMapLink, parseSchedule, scheduleText,
 } from '../../features/meeting/share';
 
 const origin = (name: string, lat: number, lng: number) => ({ id: `o:${name}`, name, address: `${name} 비공개 주소`, lat, lng });
@@ -33,6 +33,8 @@ test('약속 일시: 시간 있음/날짜만/잘못된 값을 구분한다', () 
   assert.equal(scheduleText('2026-12-05T19:00'), '2026년 12월 5일 (토) 오후 7:00');
   assert.equal(scheduleText('2026-12-05T00:30'), '2026년 12월 5일 (토) 오전 12:30');
   assert.equal(scheduleText('2026-12-05'), '2026년 12월 5일 (토) · 시간 미정');
+  assert.equal(compactScheduleText('2026-12-05T19:00'), '12/5(토) 오후 7:00');
+  assert.equal(compactScheduleText('2026-12-05'), '12/5(토)');
 });
 
 test('길찾기 링크는 이름,위도,경도 순서이고 이름의 쉼표는 인코딩한다', () => {

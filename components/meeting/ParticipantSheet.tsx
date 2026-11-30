@@ -6,6 +6,7 @@
  * - 저장한 실제 참가자/출발지는 로컬 히스토리에 기록해 다음 모임에서 1탭 재사용 가능
  */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { IconCheck, IconClose } from '@/app/components/Icons';
 import LocationSearch from '@/components/meeting/LocationSearch';
 import {
@@ -151,7 +152,7 @@ export function ParticipantSheet({
   const canAddMore = isNew && meeting.participants.length + 1 < MAX_PARTICIPANTS;
   const backdropAlpha = Math.max(0.08, 0.48 * (1 - dragY / 380));
 
-  return (
+  const sheetUi = (
     <div
       className={styles.sheetOverlay}
       role="dialog"
@@ -307,4 +308,7 @@ export function ParticipantSheet({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(sheetUi, document.body);
 }

@@ -18,6 +18,7 @@ interface InteractiveRouteMapProps {
   destinationKind?: DestinationKind;
   destinationBadge?: string;
   destinationMapHref?: string;
+  showTopMapButton?: boolean;
   expandHref?: string;
   routes?: RouteResult[];
   candidates?: CandidateResult[];
@@ -211,6 +212,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
   destinationKind = 'area',
   destinationBadge,
   destinationMapHref,
+  showTopMapButton = true,
   expandHref,
   routes,
   candidates,
@@ -413,7 +415,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
       const b = st.bounds;
       const padX = 34;
       const padTop = dest ? 52 : 30;
-      const padBottom = dest ? 42 : 30;
+      const padBottom = dest ? 42 : 46;
       const spanX = Math.max(b.maxX - b.minX, 1e-6);
       const spanY = Math.max(b.maxY - b.minY, 1e-6);
       const availW = Math.max(120, w - padX * 2);
@@ -713,7 +715,8 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         });
       }
 
-      // 6. Participant pins (compact circular initial avatars)
+      // 6. Participant pins (compact circular initial avatars + anti-overlap label placement)
+      const placedLabels: { x1: number; y1: number; x2: number; y2: number }[] = [];
       ps.forEach((person) => {
         const themeCol = colorFor(person.color);
         const pt = project(person.origin);
@@ -759,9 +762,31 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         const tw = ctx.measureText(text).width;
         const pillW = tw + 10;
         const pillH = 16;
-        const placeAbove = pt.y > h - 38;
-        const ly = placeAbove ? pt.y - 19 : pt.y + 18.5;
         const lx = Math.max(pillW / 2 + 6, Math.min(w - pillW / 2 - 6, pt.x));
+        const belowLy = pt.y + 18.5;
+        const aboveLy = pt.y - 19;
+        const collides = (cy: number) => {
+          const rx1 = lx - pillW / 2 - 2;
+          const rx2 = lx + pillW / 2 + 2;
+          const ry1 = cy - pillH / 2 - 2;
+          const ry2 = cy + pillH / 2 + 2;
+          return placedLabels.some(
+            (r) => !(rx2 < r.x1 || rx1 > r.x2 || ry2 < r.y1 || ry1 > r.y2)
+          );
+        };
+        let ly = pt.y > h - 46 ? aboveLy : belowLy;
+        if (collides(ly)) {
+          const alt = ly === belowLy ? aboveLy : belowLy;
+          if (alt >= 34 && alt <= h - 34 && !collides(alt)) {
+            ly = alt;
+          }
+        }
+        placedLabels.push({
+          x1: lx - pillW / 2,
+          y1: ly - pillH / 2,
+          x2: lx + pillW / 2,
+          y2: ly + pillH / 2,
+        });
 
         drawPill(ctx, lx - pillW / 2, ly - pillH / 2, pillW, pillH, 8);
         ctx.fillStyle = isFocused
@@ -866,17 +891,23 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
 
         ctx.restore();
 
-        // Prominent 2-part high-contrast callout pill: [★ TAG] Place Name ↗
-        const nameLabel = dest.name.length > 13 ? `${dest.name.slice(0, 12)}…` : dest.name;
-        const tagLabel = `★ ${dBadge}`;
+        // Prominent compact 2-part high-contrast callout pill: [★ SHORT TAG] Place Name ↗
+        const nameLabel = dest.name.length > 12 ? `${dest.name.slice(0, 11)}…` : dest.name;
+        const compactTag =
+          dKind === 'confirmed'
+            ? '확정'
+            : dKind === 'place'
+              ? '약속'
+              : dBadge.replace('추천 ', '').replace(' 후보', '');
+        const tagLabel = `★ ${compactTag}`;
         ctx.font = '800 9.5px sans-serif';
-        const tagW = ctx.measureText(tagLabel).width + 11;
-        ctx.font = '800 11.5px sans-serif';
+        const tagW = ctx.measureText(tagLabel).width + 10;
+        ctx.font = '800 11.2px sans-serif';
         const nameW = ctx.measureText(nameLabel).width;
-        const arrowW = hasMapHref ? 13 : 0;
+        const arrowW = hasMapHref ? 12 : 0;
 
-        const calloutH = 25;
-        const calloutW = Math.min(w - 16, tagW + nameW + arrowW + 18);
+        const calloutH = 24;
+        const calloutW = Math.min(w - 16, tagW + nameW + arrowW + 17);
         // Smart placement: evaluate (below/above) x (center/right/left) to keep all participant pins unobstructed
         const belowY = Math.min(h - calloutH - 32, focusPt.y + 11);
         const aboveY = Math.max(40, focusPt.y - 67);
@@ -1188,7 +1219,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
         )}
 
         {/* Top-right Quick Actions: Expand full map & Direct Kakao Map jump */}
-        {(expandHref || destinationMapHref) && (
+        {(expandHref || (showTopMapButton && destinationMapHref)) && (
           <div
             style={{
               position: 'absolute',
@@ -1224,7 +1255,7 @@ export const InteractiveRouteMap = React.memo(function InteractiveRouteMap({
                 <IconExpand size={13} />
               </Link>
             )}
-            {destinationMapHref && (
+            {showTopMapButton && destinationMapHref && (
               <a
                 href={destinationMapHref}
                 target="_blank"

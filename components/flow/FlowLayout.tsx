@@ -83,7 +83,7 @@ export default function FlowLayout({
 
           <div className={`${styles.headerSide} ${styles.headerRight}`}>
             {action}
-            {!action && step && (
+            {!action && step && !stepNav && (
               <span className={styles.stepPill} aria-hidden="true">
                 {step.current}/{step.total}
               </span>

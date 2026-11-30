@@ -61,7 +61,9 @@ export const DepartureTimeline = React.memo(function DepartureTimeline({
           <p className={styles.departSub}>
             <IconClock size={12} color="var(--primary)" />
             <span>
-              {arriveClock} 도착 기준 · 여유 {buffer}분 포함
+              {buffer === 0
+                ? `${arriveClock} 정시 도착 기준`
+                : `${arriveClock} 기준 · 여유 ${buffer}분`}
             </span>
           </p>
         </div>

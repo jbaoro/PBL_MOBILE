@@ -430,7 +430,7 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
       )}
 
       <p className={styles.sourceNote}>
-        카카오맵 검색 결과 기준이며, 사진·후기·영업시간은 각 카드의 &lsquo;후기·사진&rsquo;에서 바로 확인할 수 있어요.
+        카카오맵 검색 결과 기준이며, 위치·후기·영업시간은 각 카드의 &lsquo;지도·후기&rsquo;에서 바로 확인할 수 있어요.
       </p>
     </FlowLayout>
   );

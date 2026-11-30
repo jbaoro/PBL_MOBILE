@@ -35,6 +35,18 @@ export function scheduleText(value?: string): string | null {
   return `${date} ${half} ${hour12}:${String(s.minute ?? 0).padStart(2, '0')}`;
 }
 
+/** 카드용 짧은 일시 표기: '12/5(토) 오후 7:00' / '12/5(토)' */
+export function compactScheduleText(value?: string): string | null {
+  const s = parseSchedule(value);
+  if (!s) return null;
+  const weekday = WEEKDAYS[new Date(Date.UTC(s.year, s.month - 1, s.day)).getUTCDay()];
+  const date = `${s.month}/${s.day}(${weekday})`;
+  if (s.hour === undefined) return date;
+  const half = s.hour < 12 ? '오전' : '오후';
+  const hour12 = s.hour % 12 === 0 ? 12 : s.hour % 12;
+  return `${date} ${half} ${hour12}:${String(s.minute ?? 0).padStart(2, '0')}`;
+}
+
 // ── 지도 링크 ──────────────────────────────────────────────────
 
 /** 카카오맵 길찾기(도착지 지정) 링크: /link/to/이름,위도,경도 */

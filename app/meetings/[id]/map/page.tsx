@@ -147,20 +147,6 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
       title="약속장소 지도"
       backHref={backHref}
       backLabel={backLabel}
-      action={
-        mapUrl ? (
-          <a
-            href={mapUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={styles.headerMapLink}
-            aria-label="카카오맵 바로가기"
-          >
-            <span>카카오맵</span>
-            <IconExternalLink size={12} />
-          </a>
-        ) : undefined
-      }
       bottom={
         destination && mapUrl && routeUrl ? (
           <>
@@ -215,6 +201,7 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
           destinationKind={destinationKind}
           destinationBadge={destinationBadge}
           destinationMapHref={mapUrl}
+          showTopMapButton={false}
           routes={routes}
           candidates={!hasPlace ? ranked : undefined}
           onSelectCandidate={!hasPlace ? setActiveCandidateId : undefined}
@@ -406,24 +393,6 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
           <div className={styles.linkGrid}>
             <a
               className={flowStyles.secondary}
-              href={kakaoMapLink(destination)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <IconMap size={15} color="var(--primary)" />
-              <span>카카오맵</span>
-            </a>
-            <a
-              className={flowStyles.secondary}
-              href={kakaoRouteLink(destination)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <IconNavigation size={15} color="var(--primary)" />
-              <span>길찾기</span>
-            </a>
-            <a
-              className={flowStyles.secondary}
               href={naverMapLink(destination)}
               target="_blank"
               rel="noreferrer"
@@ -436,7 +405,7 @@ export default function MeetingMapPage({ params }: { params: { id: string } }) {
               href={meetingPath(meeting.id, isConfirmed ? 'done' : resumeStep(meeting))}
             >
               <IconClock size={15} color="var(--primary)" />
-              <span>상세 보기</span>
+              <span>약속 상세·공유</span>
             </Link>
           </div>
         </section>
