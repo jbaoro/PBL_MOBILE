@@ -3,7 +3,7 @@
  * 6단계. 약속 확정·공유 (`/meetings/[id]/done`)
  *
  * 실사용 편의 기능:
- * - 1탭 고해상도 초대장 PNG 카드 이미지 생성·공유/저장 (출발지 주소 비공개)
+ * - 초대장 꾸미기(테마·한마디·위치 그림·카드형/세로형) + 실시간 미리보기 + PNG 저장·공유 (출발지 주소 비공개)
  * - 주소 원탭 복사 (카카오T·티맵·배달앱 등 붙여넣기 편의)
  * - 카카오맵 + 카카오 길찾기 + 네이버지도 + 캘린더(.ics) 원탭 연동
  * - 오프라인에서도 기기 내 저장 데이터로 그대로 열람 가능
@@ -23,6 +23,7 @@ import {
   IconShare,
 } from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
+import InviteDesigner from '@/components/meeting/InviteDesigner';
 import { TravelTimeList } from '@/components/meeting/ResultBits';
 import { ConfettiBurst } from '@/components/ui/ConfettiBurst';
 import styles from '@/components/meeting/meeting.module.css';
@@ -38,7 +39,6 @@ import {
 } from '@/features/meeting/share';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { haptic } from '@/lib/platform/haptics';
-import { shareOrDownloadInvitationPng } from '@/lib/platform/invite-card';
 import { copyText, saveFile, shareText } from '@/lib/platform/share';
 
 function naverMapLink(name: string, address: string): string {
@@ -49,7 +49,7 @@ function naverMapLink(name: string, address: string): string {
 export default function DonePage({ params }: { params: { id: string } }) {
   const { meeting } = useMeetingStep(params.id, 'done');
   const [status, setStatus] = useState<string | null>(null);
-  const [savingImage, setSavingImage] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false); // 초대장 꾸미기 패널 열림
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -91,17 +91,13 @@ export default function DonePage({ params }: { params: { id: string } }) {
     notify((await copyText(place.address)) ? '주소를 복사했어요.' : '주소를 복사하지 못했어요.');
   }
 
-  async function saveInviteCard() {
-    if (!meeting || savingImage) return;
-    haptic('medium');
-    setSavingImage(true);
-    try {
-      const outcome = await shareOrDownloadInvitationPng(meeting);
-      if (outcome === 'downloaded') notify('초대장 이미지(PNG)를 저장했어요. 단톡방에 공유해 보세요.');
-      else if (outcome === 'failed') notify('초대장 이미지를 만들지 못했어요.');
-    } finally {
-      setSavingImage(false);
-    }
+  /** 초대장 꾸미기 패널 열기·닫기. 열면 패널 위치로 화면을 내린다. */
+  function toggleInvite() {
+    haptic('light');
+    setInviteOpen((open) => {
+      if (!open) setTimeout(() => document.getElementById('invite-designer-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      return !open;
+    });
   }
 
   async function addToCalendar() {
@@ -151,14 +147,21 @@ export default function DonePage({ params }: { params: { id: string } }) {
           <button
             type="button"
             className={styles.inviteImageBtn}
-            disabled={savingImage}
-            onClick={() => void saveInviteCard()}
+            aria-expanded={inviteOpen}
+            aria-controls="invite-designer"
+            onClick={toggleInvite}
           >
             <IconImage size={15} color="var(--primary)" />
-            <span>{savingImage ? '초대장 생성 중…' : '초대장 카드 이미지 저장·공유'}</span>
+            <span>{inviteOpen ? '초대장 꾸미기 닫기' : '초대장 꾸미기·저장'}</span>
           </button>
         </div>
       </section>
+
+      {inviteOpen && (
+        <div id="invite-designer">
+          <InviteDesigner meeting={meeting} onNotify={notify} />
+        </div>
+      )}
 
       <section className={styles.detail} aria-labelledby="done-place">
         <span className={styles.placeCategory}>{categoryText(place.category)}</span>
