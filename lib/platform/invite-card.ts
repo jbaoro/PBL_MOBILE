@@ -667,18 +667,68 @@ export function invitationPreviewUrl(meeting: MeetingDraft, options?: Partial<In
   return drawInvitation(meeting, options)?.toDataURL('image/png') ?? null;
 }
 
+/**
+ * 휴대폰·태블릿인지. 이때만 공유 창을 쓴다.
+ * PC(Windows 크롬 등)도 공유 창을 띄울 수 있지만, 그 창의 '복사'는 파일로 복사돼서
+ * 카톡 PC판 등에 붙여넣기가 잘 안 된다. PC는 내려받기·이미지 복사가 낫다.
+ */
+export function prefersShareSheet(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (uaData?.mobile) return true;
+  const ua = navigator.userAgent;
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // 아이패드(데스크톱 모드)
+}
+
+/** 이미지를 클립보드에 복사할 수 있는 브라우저인지 (https 또는 localhost 에서만 가능) */
+export function canCopyInvitationImage(): boolean {
+  return typeof window !== 'undefined'
+    && window.isSecureContext
+    && typeof ClipboardItem !== 'undefined'
+    && typeof navigator.clipboard?.write === 'function';
+}
+
+/**
+ * 초대장 이미지를 클립보드에 복사한다. 카톡·디스코드 대화창에 Ctrl+V(길게 눌러 붙여넣기)로 바로 보낼 수 있다.
+ * 이미지 만들기를 기다린 뒤 write 하면 사파리가 '사용자 동작이 아니다'로 막기 때문에,
+ * 완성될 이미지(Promise)를 ClipboardItem 에 바로 넘긴다.
+ */
+export async function copyInvitationPng(
+  meeting: MeetingDraft,
+  options?: Partial<InviteOptions>
+): Promise<'copied' | 'unsupported' | 'failed'> {
+  if (!canCopyInvitationImage()) return 'unsupported';
+  try {
+    const png = generateInvitationPng(meeting, options).then((blob) => {
+      if (!blob) throw new Error('invitation unavailable');
+      return blob;
+    });
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}
+
+/** 저장할 파일 이름: "약속이름_초대장.png" / 세로형은 "_세로" */
+function invitationFileName(meeting: MeetingDraft, options?: Partial<InviteOptions>): string {
+  const format = normalizeInviteOptions({ ...meeting.invite, ...options }).format;
+  const safeTitle = (meeting.title || '약속').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 24) || '약속';
+  return `${safeTitle}_초대장${format === 'story' ? '_세로' : ''}.png`;
+}
+
+/** 휴대폰은 공유 창(안 되면 내려받기), PC는 바로 PNG 내려받기 */
 export async function shareOrDownloadInvitationPng(
   meeting: MeetingDraft,
   options?: Partial<InviteOptions>
 ): Promise<'shared' | 'downloaded' | 'cancelled' | 'failed'> {
   const blob = await generateInvitationPng(meeting, options);
   if (!blob) return 'failed';
-  const format = normalizeInviteOptions({ ...meeting.invite, ...options }).format;
-  const safeTitle = (meeting.title || '약속').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 24) || '약속';
-  const fileName = `${safeTitle}_초대장${format === 'story' ? '_세로' : ''}.png`;
+  const fileName = invitationFileName(meeting, options);
 
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
+    if (prefersShareSheet() && typeof navigator.share === 'function' && typeof File !== 'undefined') {
       const file = new File([blob], fileName, { type: 'image/png' });
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
         await navigator.share({ title: `[MeetPoint · ${SHARE_STATUS_LABEL.final}] ${meeting.title || '약속 초대장'}`, files: [file] });

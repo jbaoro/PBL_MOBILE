@@ -5,17 +5,24 @@
  * - 실시간 미리보기: 설정을 바꿀 때마다 실제로 저장될 이미지와 같은 그림을 보여준다.
  * - 형식(카드형/세로형 스토리), 테마 8종, 한마디(40자), 위치 관계 그림 켜기·끄기
  * - 설정은 약속에 저장되어 다음에 열어도 유지된다. (meetingActions.setInvite)
- * - 저장·공유: 휴대폰은 공유 창으로 이미지 전달, 안 되면 PNG 내려받기
+ * - 이미지 복사: 클립보드에 그림으로 복사 → 카톡·디스코드 대화창에 바로 붙여넣기
+ * - 저장·공유: 휴대폰은 공유 창으로 이미지 전달(안 되면 내려받기), PC는 PNG 내려받기
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconImage } from '@/app/components/Icons';
+import { IconCopy, IconDownload, IconShare } from '@/app/components/Icons';
 import { flowStyles } from '@/components/flow/FlowLayout';
 import styles from '@/components/meeting/meeting.module.css';
 import { INVITE_MEMO_MAX, INVITE_THEMES, normalizeInviteOptions, type InviteFormat } from '@/features/meeting/invite';
 import type { MeetingDraft } from '@/features/meeting/model';
 import { meetingActions } from '@/features/meeting/store';
 import { haptic } from '@/lib/platform/haptics';
-import { invitationPreviewUrl, shareOrDownloadInvitationPng } from '@/lib/platform/invite-card';
+import {
+  canCopyInvitationImage,
+  copyInvitationPng,
+  invitationPreviewUrl,
+  prefersShareSheet,
+  shareOrDownloadInvitationPng,
+} from '@/lib/platform/invite-card';
 
 type Props = {
   meeting: MeetingDraft;
@@ -31,7 +38,10 @@ export default function InviteDesigner({ meeting, onNotify }: Props) {
   const options = useMemo(() => normalizeInviteOptions(meeting.invite), [meeting.invite]);
   const [memo, setMemo] = useState(options.memo); // 입력 중 글자 (띄어쓰기를 바로 지우지 않도록 따로 둔다)
   const [preview, setPreview] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'copy' | null>(null);
+  // 패널은 버튼을 눌러야 열리므로(서버 렌더 없음) 처음 그릴 때 바로 판단해도 된다.
+  const [mobile] = useState(prefersShareSheet);
+  const [copySupported] = useState(canCopyInvitationImage);
   const memoTimer = useRef<ReturnType<typeof setTimeout>>();
 
   // 저장된 설정·약속 내용이 바뀌면 미리보기를 다시 그린다. (그리기는 수십 ms 라 바로 해도 충분)
@@ -52,18 +62,41 @@ export default function InviteDesigner({ meeting, onNotify }: Props) {
     memoTimer.current = setTimeout(() => meetingActions.setInvite(meeting.id, { memo: value }), 350);
   }
 
-  async function save() {
-    if (saving) return;
+  /** 입력 중이던 한마디까지 저장해 두고 진동 */
+  function flushMemo() {
     clearTimeout(memoTimer.current);
-    meetingActions.setInvite(meeting.id, { memo }); // 입력 중이던 한마디까지 반영
+    meetingActions.setInvite(meeting.id, { memo });
     haptic('medium');
-    setSaving(true);
+  }
+
+  async function save() {
+    if (busy) return;
+    flushMemo();
+    setBusy('save');
     try {
       const outcome = await shareOrDownloadInvitationPng(meeting, { ...options, memo });
-      if (outcome === 'downloaded') onNotify('초대장 이미지(PNG)를 저장했어요. 단톡방에 올려 보세요.');
+      if (outcome === 'downloaded') onNotify('초대장 이미지(PNG)를 내려받았어요. 단톡방에 올려 보세요.');
       else if (outcome === 'failed') onNotify('초대장 이미지를 만들지 못했어요.');
     } finally {
-      setSaving(false);
+      setBusy(null);
+    }
+  }
+
+  async function copy() {
+    if (busy) return;
+    flushMemo();
+    setBusy('copy');
+    try {
+      const outcome = await copyInvitationPng(meeting, { ...options, memo });
+      if (outcome === 'copied') {
+        onNotify(mobile
+          ? '초대장 이미지를 복사했어요. 대화창을 길게 눌러 붙여넣으세요.'
+          : '초대장 이미지를 복사했어요. 카톡 대화창에 Ctrl+V 로 붙여넣으세요.');
+      } else {
+        onNotify('이 브라우저에서는 이미지 복사가 안 돼요. 저장 버튼으로 내려받아 주세요.');
+      }
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -124,11 +157,18 @@ export default function InviteDesigner({ meeting, onNotify }: Props) {
         </span>
       </label>
 
-      <button type="button" className={`${flowStyles.primary} ${styles.inviteSave}`} disabled={saving || !preview}
-        onClick={() => void save()}>
-        <IconImage size={16} color="#ffffff" />
-        <span>{saving ? '초대장 만드는 중…' : '초대장 이미지 저장·공유'}</span>
-      </button>
+      <div className={styles.inviteActions}>
+        {copySupported && (
+          <button type="button" className={flowStyles.secondary} disabled={busy !== null || !preview} onClick={() => void copy()}>
+            <IconCopy size={16} />
+            <span>{busy === 'copy' ? '복사하는 중…' : '이미지 복사'}</span>
+          </button>
+        )}
+        <button type="button" className={flowStyles.primary} disabled={busy !== null || !preview} onClick={() => void save()}>
+          {mobile ? <IconShare size={16} color="#ffffff" /> : <IconDownload size={16} color="#ffffff" />}
+          <span>{busy === 'save' ? '초대장 만드는 중…' : mobile ? '이미지 공유' : 'PNG 저장'}</span>
+        </button>
+      </div>
     </section>
   );
 }

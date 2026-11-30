@@ -1875,6 +1875,13 @@
   color: var(--text-sub);
 }
 
-.inviteSave {
-  width: 100%;
+/* 이미지 복사 · 저장(공유) 버튼 두 개를 한 줄에 */
+.inviteActions {
+  display: flex;
+  gap: 8px;
+}
+
+.inviteActions > button {
+  flex: 1;
+  min-width: 0;
 }
