@@ -1,5 +1,6 @@
 import { balanceScore, minutesText } from '@/features/meeting/display';
 import type { MeetingDraft } from '@/features/meeting/model';
+import { shareHeader } from '@/features/meeting/share';
 import type { CandidateResult, Transport } from '@/lib/meetpoint/types';
 
 const TRANSPORT_LABEL: Record<Transport, string> = {
@@ -18,8 +19,9 @@ export function buildRecommendShareText(
   candidate: CandidateResult,
   rank: number
 ): string {
+  // 첫 줄에 '결정 전' 표시: 받은 사람이 확정된 장소로 오해하지 않게 한다.
   const lines: string[] = [
-    `[MeetPoint 추천 지역 ${rank}순위] ${meeting.title || '약속'}`,
+    ...shareHeader(meeting, 'draft', `추천 지역 ${rank}순위`),
     '',
     `후보 지역: ${candidate.candidate.name}`,
     `주소: ${candidate.candidate.address}`,

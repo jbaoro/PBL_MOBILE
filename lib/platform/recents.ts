@@ -7,11 +7,13 @@
  * 모든 항목은 사용자가 실제로 카카오 검색으로 고른 검증 좌표만 저장한다.
  */
 import type { MeetingParticipant } from '@/features/meeting/model';
-import type { Location, Transport } from '@/lib/meetpoint/types';
+import type { Location, Place, Transport } from '@/lib/meetpoint/types';
 
 const ORIGINS_KEY = 'meetpoint.recentOrigins.v1';
 const MEMBERS_KEY = 'meetpoint.recentMembers.v1';
 const BOOKMARKS_PREFIX = 'meetpoint.bookmarks.v1.';
+/** 찜한 장소의 이름·주소·좌표 사본 (약속별). 음식점↔카페를 바꿔도 찜한 장소를 공유할 수 있게 한다. */
+const BOOKMARK_PLACES_PREFIX = 'meetpoint.bookmarkPlaces.v1.';
 
 export type SavedMemberTemplate = {
   name: string;
@@ -108,4 +110,28 @@ export function toggleBookmarkedPlace(meetingId: string, placeId: string): strin
   const next = exists ? current.filter((id) => id !== placeId) : [placeId, ...current].slice(0, 20);
   safeWrite(`${BOOKMARKS_PREFIX}${meetingId}`, next);
   return next;
+}
+
+// ── 찜한 장소 정보 (결정 전 후보 공유용) ───────────────────────────
+
+function readBookmarkPlaces(meetingId: string): Record<string, Place> {
+  const map = safeRead<unknown>(`${BOOKMARK_PLACES_PREFIX}${meetingId}`, {});
+  return map && typeof map === 'object' && !Array.isArray(map) ? (map as Record<string, Place>) : {};
+}
+
+/** 찜할 때 장소 정보도 함께 저장하고, 찜을 풀면 지운다. toggleBookmarkedPlace 와 같이 부른다. */
+export function rememberBookmarkedPlace(meetingId: string, place: Place, saved: boolean): void {
+  const map = readBookmarkPlaces(meetingId);
+  if (saved) map[place.id] = place;
+  else delete map[place.id];
+  safeWrite(`${BOOKMARK_PLACES_PREFIX}${meetingId}`, map);
+}
+
+/** 찜한 순서(최근 찜이 앞)대로 장소 정보. 정보가 없는 예전 찜(아이디만 있는 것)은 건너뛴다. */
+export function getBookmarkedPlaces(meetingId: string): Place[] {
+  const map = readBookmarkPlaces(meetingId);
+  return getBookmarkedPlaceIds(meetingId).flatMap((id) => {
+    const place = map[id];
+    return place && typeof place.name === 'string' && Number.isFinite(place.lat) && Number.isFinite(place.lng) ? [place] : [];
+  });
 }

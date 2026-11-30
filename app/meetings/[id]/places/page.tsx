@@ -17,6 +17,7 @@ import {
   IconMap,
   IconPhone,
   IconPin,
+  IconShare,
   IconUtensils,
 } from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
@@ -24,13 +25,19 @@ import { PlaceSkeletonList } from '@/components/ui/Skeleton';
 import styles from '@/components/meeting/meeting.module.css';
 import { categoryText, distanceText } from '@/features/meeting/display';
 import { TOTAL_STEPS, meetingPath, selectedCandidate, stepNumber } from '@/features/meeting/model';
-import { kakaoPinLink } from '@/features/meeting/share';
+import { buildCandidatePlacesShareText, kakaoPinLink } from '@/features/meeting/share';
 import { meetingActions } from '@/features/meeting/store';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { ApiError, isAbort, meetpointApi } from '@/lib/api/client';
 import { useDelayedLoading } from '@/lib/hooks/useDelayedLoading';
 import { haptic } from '@/lib/platform/haptics';
-import { getBookmarkedPlaceIds, toggleBookmarkedPlace } from '@/lib/platform/recents';
+import {
+  getBookmarkedPlaceIds,
+  getBookmarkedPlaces,
+  rememberBookmarkedPlace,
+  toggleBookmarkedPlace,
+} from '@/lib/platform/recents';
+import { shareText } from '@/lib/platform/share';
 import type { Place, PlaceCategory } from '@/lib/meetpoint/types';
 
 const RADII = [500, 1000, 2000] as const;
@@ -54,6 +61,9 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
   const [keywordInput, setKeywordInput] = useState('');
   const [places, setPlaces] = useState<Place[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savedPlaces, setSavedPlaces] = useState<Place[]>([]); // 찜한 장소 정보 (결정 전 후보 공유용)
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const shareTimer = useRef<ReturnType<typeof setTimeout>>();
   const [onlySaved, setOnlySaved] = useState(false);
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
@@ -65,7 +75,9 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
 
   useEffect(() => {
     setSavedIds(getBookmarkedPlaceIds(params.id));
+    setSavedPlaces(getBookmarkedPlaces(params.id));
   }, [params.id]);
+  useEffect(() => () => clearTimeout(shareTimer.current), []);
 
   const load = useCallback(
     async (nextPage: number, current: Filters) => {
@@ -140,9 +152,26 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
     change({ keyword: nextWord });
   }
 
-  function toggleBookmark(placeId: string) {
+  /** 찜 켜기/끄기. 장소 정보도 같이 저장해서, 음식점↔카페를 바꿔도 찜한 곳을 함께 공유할 수 있게 한다. */
+  function toggleBookmark(place: Place) {
     haptic('light');
-    setSavedIds(toggleBookmarkedPlace(params.id, placeId));
+    const next = toggleBookmarkedPlace(params.id, place.id);
+    rememberBookmarkedPlace(params.id, place, next.includes(place.id));
+    setSavedIds(next);
+    setSavedPlaces(getBookmarkedPlaces(params.id));
+  }
+
+  /** 결정 전, 찜한 후보 장소들을 번호 목록으로 단톡방에 보낸다. 공유 창이 없으면 복사. */
+  async function shareSavedPlaces() {
+    if (!meeting || !savedPlaces.length) return;
+    haptic('light');
+    const text = buildCandidatePlacesShareText(meeting, area, savedPlaces);
+    const outcome = await shareText(text, `${meeting.title || '약속'} 후보 장소`);
+    const message = outcome === 'copied' ? '후보 목록을 복사했어요. 단톡방에 붙여 넣어 주세요.'
+      : outcome === 'failed' ? '공유하지 못했어요. 다시 시도해 주세요.' : null;
+    setShareStatus(message);
+    clearTimeout(shareTimer.current);
+    if (message) shareTimer.current = setTimeout(() => setShareStatus(null), 3000);
   }
 
   function choose(place: Place) {
@@ -314,6 +343,24 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
         </div>
       )}
 
+      {/* 결정 전 후보 공유: 찜한 곳이 있으면 번호 목록으로 보내 의견을 물을 수 있다 */}
+      {savedPlaces.length > 0 && (
+        <div className={styles.savedShareBar}>
+          <span className={styles.savedShareText}>
+            <IconHeart size={13} filled color="#e11d48" />
+            <span>
+              찜한 후보 <b>{savedPlaces.length}곳</b>
+              <small>결정 전에 친구들 의견을 물어보세요</small>
+            </span>
+          </span>
+          <button type="button" className={flowStyles.secondary} onClick={() => void shareSavedPlaces()}>
+            <IconShare size={14} />
+            후보 공유
+          </button>
+        </div>
+      )}
+      {shareStatus && <p className={styles.savedShareStatus} role="status">{shareStatus}</p>}
+
       {displayedPlaces.length > 0 && (
         <ul className={styles.placeList} aria-label={`${area.name} 주변 ${label}`}>
           {displayedPlaces.map((place) => {
@@ -352,7 +399,7 @@ export default function PlacesPage({ params }: { params: { id: string } }) {
                 <button
                   type="button"
                   className={`${styles.bookmarkBtn} ${isSaved ? styles.bookmarkSaved : ''}`}
-                  onClick={() => toggleBookmark(place.id)}
+                  onClick={() => toggleBookmark(place)}
                   aria-pressed={isSaved}
                   aria-label={isSaved ? `${place.name} 찜 해제` : `${place.name} 찜하기`}
                   title={isSaved ? '찜 해제' : '후보 찜하기'}
