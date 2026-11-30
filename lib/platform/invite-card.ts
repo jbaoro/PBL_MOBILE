@@ -6,7 +6,7 @@
 import { COLOR_THEMES } from '@/components/meeting/ParticipantBits';
 import { balanceScore, categoryText, minutesText } from '@/features/meeting/display';
 import type { MeetingDraft } from '@/features/meeting/model';
-import { scheduleText } from '@/features/meeting/share';
+import { SHARE_STATUS_LABEL, scheduleText } from '@/features/meeting/share';
 import type { Transport } from '@/lib/meetpoint/types';
 
 const TRANSPORT_LABEL: Record<Transport, string> = {
@@ -102,14 +102,15 @@ export async function generateInvitationPng(meeting: MeetingDraft): Promise<Blob
   ctx.fill();
   ctx.restore();
 
-  // Brand badge
-  roundRect(ctx, pad + 20, pad + 18, 108, 24, 12);
+  // Brand badge: 공유 글과 같은 '최종 확정' 표시. 글자 폭에 맞춰 배지 크기를 정한다.
+  const badgeText = `MeetPoint · ${SHARE_STATUS_LABEL.final}`;
+  ctx.font = '700 11px sans-serif';
+  roundRect(ctx, pad + 20, pad + 18, Math.ceil(ctx.measureText(badgeText).width) + 24, 24, 12);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
   ctx.fill();
-  ctx.font = '700 11px sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.textBaseline = 'middle';
-  ctx.fillText('MeetPoint 확정', pad + 32, pad + 30.5);
+  ctx.fillText(badgeText, pad + 32, pad + 30.5);
 
   // Title & Date
   ctx.font = '800 22px sans-serif';
@@ -287,7 +288,7 @@ export async function shareOrDownloadInvitationPng(
       const file = new File([blob], fileName, { type: 'image/png' });
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: `[MeetPoint] ${meeting.title || '약속 초대장'}`,
+          title: `[MeetPoint · ${SHARE_STATUS_LABEL.final}] ${meeting.title || '약속 초대장'}`,
           files: [file],
         });
         return 'shared';

@@ -1,10 +1,10 @@
 /**
- * 확정된 약속을 공유하기 위한 글과 캘린더 파일 만들기. 순수 함수만 둔다. (웹·앱 공통)
+ * 약속 공유 글(결정 전 후보·최종 확정)과 캘린더 파일 만들기. 순수 함수만 둔다. (웹·앱 공통)
  * 실제로 보내거나 저장하는 일은 lib/platform/share.ts 가 한다.
  */
-import type { Location, Transport } from '../../lib/meetpoint/types';
+import type { Location, Place, Transport } from '../../lib/meetpoint/types';
 import type { MeetingDraft } from './model';
-import { minutesText } from './display';
+import { categoryText, distanceText, minutesText } from './display';
 
 const TRANSPORT_LABEL: Record<Transport, string> = { transit: '대중교통', car: '자동차', walk: '도보' };
 
@@ -37,23 +37,50 @@ export function scheduleText(value?: string): string | null {
 
 // ── 지도 링크 ──────────────────────────────────────────────────
 
+/** 링크용 좌표: 소수점 6자리(약 10cm)로 맞춘다. 계산 중 생긴 37.501799999999996 같은 꼬리를 없애기 위해. */
+const coord = (value: number) => Number(value.toFixed(6));
+
 /** 카카오맵 길찾기(도착지 지정) 링크: /link/to/이름,위도,경도 */
 export function kakaoRouteLink(place: Location): string {
-  return `https://map.kakao.com/link/to/${encodeURIComponent(place.name)},${place.lat},${place.lng}`;
+  return `https://map.kakao.com/link/to/${encodeURIComponent(place.name)},${coord(place.lat)},${coord(place.lng)}`;
+}
+
+/** 카카오맵 지도에 핀 하나를 꽂아 보여주는 링크: /link/map/이름,위도,경도 (API 키 불필요) */
+export function kakaoPinLink(place: Location): string {
+  return `https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${coord(place.lat)},${coord(place.lng)}`;
 }
 
 /** 카카오맵 장소 링크(검색 결과에 있을 때) 또는 지도 표시 링크 */
 export function kakaoMapLink(place: Location): string {
-  return place.url ?? `https://map.kakao.com/link/map/${encodeURIComponent(place.name)},${place.lat},${place.lng}`;
+  return place.url ?? kakaoPinLink(place);
 }
 
 // ── 공유 글 ───────────────────────────────────────────────────
 
-/** 단톡방에 붙여 넣기 좋은 요약 글. 출발지 주소는 개인정보라 넣지 않는다. */
+/**
+ * 공유 글의 상태 표시. 단톡방에서 받은 사람이 '아직 후보인지, 확정된 건지' 첫 줄만 보고 알 수 있게 한다.
+ * - draft: 결정 전 (추천 지역·후보 장소를 미리 보내 의견을 물을 때)
+ * - final: 최종 확정 (6단계에서 확정한 장소를 알릴 때)
+ * 이모지 대신 글자 표시를 쓴다. 어떤 메신저·글꼴에서도 똑같이 보이게 하기 위해서.
+ */
+export type ShareStatus = 'draft' | 'final';
+export const SHARE_STATUS_LABEL: Record<ShareStatus, string> = { draft: '결정 전', final: '최종 확정' };
+const SHARE_STATUS_COMMENT: Record<ShareStatus, string> = {
+  draft: '아직 확정 전이에요. 의견을 알려주세요.',
+  final: '최종 약속 장소가 정해졌어요.',
+};
+
+/** 공유 글 첫 두 줄: '[MeetPoint · 최종 확정] 동기 모임 - 부제' + 상태 안내 문구 */
+export function shareHeader(meeting: MeetingDraft, status: ShareStatus, subtitle?: string): string[] {
+  const title = `${meeting.title || '약속'}${subtitle ? ` - ${subtitle}` : ''}`;
+  return [`[MeetPoint · ${SHARE_STATUS_LABEL[status]}] ${title}`, SHARE_STATUS_COMMENT[status]];
+}
+
+/** 단톡방에 붙여 넣기 좋은 확정 약속 요약 글. 출발지 주소는 개인정보라 넣지 않는다. */
 export function buildShareText(meeting: MeetingDraft): string {
   const place = meeting.selectedPlace;
   if (!place) return '';
-  const lines: string[] = [`[MeetPoint] ${meeting.title || '약속'}`, ''];
+  const lines: string[] = [...shareHeader(meeting, 'final'), ''];
   const when = scheduleText(meeting.scheduledAt);
   if (when) lines.push(`일시: ${when}`);
   lines.push(`장소: ${place.name}`, `주소: ${place.address}`);
@@ -72,6 +99,25 @@ export function buildShareText(meeting: MeetingDraft): string {
     if (metrics) lines.push(`가장 오래 걸리는 사람 ${minutesText(metrics.maxMinutes)} · 차이 ${minutesText(metrics.gapMinutes)}`);
     lines.push('(조회 시점 기준 예상 시간이라 실제와 다를 수 있어요)');
   }
+  return lines.join('\n');
+}
+
+/**
+ * 결정 전, 찜한 후보 장소 여러 곳을 한 번에 보내는 글. 받은 사람이 번호로 답할 수 있게 번호를 붙인다.
+ * area 는 3단계에서 고른 추천 지역(역)이고, 거리는 그 지역 기준이다.
+ */
+export function buildCandidatePlacesShareText(meeting: MeetingDraft, area: Location | undefined, places: Place[]): string {
+  if (!places.length) return '';
+  const lines: string[] = [...shareHeader(meeting, 'draft', `후보 장소 ${places.length}곳`), ''];
+  const when = scheduleText(meeting.scheduledAt);
+  if (when) lines.push(`일시: ${when}`);
+  if (area) lines.push(`만날 지역: ${area.name} 근처`);
+  places.forEach((place, index) => {
+    const detail = [categoryText(place.category), place.distanceMeters !== undefined ? `${area?.name ?? '지역'}에서 ${distanceText(place.distanceMeters)}` : null]
+      .filter(Boolean).join(' · ');
+    lines.push('', `${index + 1}. ${place.name}${detail ? ` (${detail})` : ''}`, `   ${place.address}`, `   지도: ${kakaoPinLink(place)}`);
+  });
+  lines.push('', '마음에 드는 곳 번호를 알려주세요.');
   return lines.join('\n');
 }
 
