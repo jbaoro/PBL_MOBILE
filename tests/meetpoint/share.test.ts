@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { MeetingDraft } from '../../features/meeting/model';
 import {
-  buildIcs, buildShareText, compactScheduleText, foldIcsLine, icsFileName, kakaoRouteLink, naverMapLink, parseSchedule, scheduleText,
+  buildIcs,
+  buildShareText,
+  compactScheduleText,
+  foldIcsLine,
+  icsFileName,
+  kakaoMapLink,
+  kakaoPinLink,
+  kakaoRouteLink,
+  naverMapLink,
+  parseSchedule,
+  scheduleText,
 } from '../../features/meeting/share';
 
 const origin = (name: string, lat: number, lng: number) => ({ id: `o:${name}`, name, address: `${name} 비공개 주소`, lat, lng });
@@ -47,7 +57,7 @@ test('길찾기 링크는 이름,위도,경도 순서이고 이름의 쉼표는 
 
 test('공유 글에는 장소·일시·이동시간이 들어가고 출발지 주소는 들어가지 않는다', () => {
   const text = buildShareText(meeting);
-  assert.ok(text.startsWith('[MeetPoint] 동기 모임; 송년회'));
+  assert.ok(text.startsWith('[MeetPoint · 최종 확정] 동기 모임; 송년회'));
   assert.ok(text.includes('일시: 2026년 12월 5일 (토) 오후 7:00'));
   assert.ok(text.includes('장소: 평양면옥, 본점'));
   assert.ok(text.includes('길찾기: https://map.kakao.com/link/to/'));
@@ -83,4 +93,40 @@ test('긴 줄 접기와 파일 이름', () => {
   assert.ok(parts.length > 1 && parts.slice(1).every((part) => part.startsWith(' ')));
   assert.equal(parts.map((part, index) => (index ? part.slice(1) : part)).join(''), `DESCRIPTION:${'가'.repeat(60)}`);
   assert.equal(icsFileName({ ...meeting, title: '송년회/2026: 동기' }), '송년회2026 동기.ics');
+});
+
+test('지도 핀 링크는 장소 페이지가 있어도 항상 이름,위도,경도 지도 링크다', () => {
+  assert.equal(kakaoPinLink(place), 'https://map.kakao.com/link/map/%ED%8F%89%EC%96%91%EB%A9%B4%EC%98%A5%2C%20%EB%B3%B8%EC%A0%90,37.5006,127.0364');
+  assert.equal(kakaoMapLink(place), 'https://place.map.kakao.com/123', '장소 페이지가 있으면 그쪽을 우선');
+  const station = { id: 'hub:1', name: '강남역 2호선', address: '서울 강남구', lat: 37.4979, lng: 127.0276 };
+  assert.equal(kakaoMapLink(station), kakaoPinLink(station), '장소 페이지가 없으면 핀 링크');
+});
+
+test('공유 글 첫 줄로 결정 전/최종 확정을 구분한다', async () => {
+  const { shareHeader, buildCandidatePlacesShareText } = await import('../../features/meeting/share');
+  assert.deepEqual(shareHeader(meeting, 'final'), ['[MeetPoint · 최종 확정] 동기 모임; 송년회', '최종 약속 장소가 정해졌어요.']);
+  assert.deepEqual(shareHeader(meeting, 'draft', '추천 지역 1순위'),
+    ['[MeetPoint · 결정 전] 동기 모임; 송년회 - 추천 지역 1순위', '아직 확정 전이에요. 의견을 알려주세요.']);
+  const finalText = buildShareText(meeting);
+  assert.ok(finalText.startsWith('[MeetPoint · 최종 확정] 동기 모임; 송년회\n최종 약속 장소가 정해졌어요.'));
+
+  const area = { id: 'hub:1', name: '역삼역', address: '서울 강남구', lat: 37.5006, lng: 127.0364 };
+  const cafe = { id: 'kakao:2', name: '빈브라더스', address: '서울 강남구 테헤란로 5', lat: 37.501, lng: 127.037, category: '카페 > 커피전문점', distanceMeters: 230 };
+  const draft = buildCandidatePlacesShareText(meeting, area, [place, cafe]);
+  const lines = draft.split('\n');
+  assert.equal(lines[0], '[MeetPoint · 결정 전] 동기 모임; 송년회 - 후보 장소 2곳');
+  assert.equal(lines[1], '아직 확정 전이에요. 의견을 알려주세요.');
+  assert.ok(draft.includes('만날 지역: 역삼역 근처'));
+  assert.ok(draft.includes('1. 평양면옥, 본점 (한식)'));
+  assert.ok(draft.includes('2. 빈브라더스 (커피전문점 · 역삼역에서 230m)'));
+  assert.ok(draft.includes('지도: https://map.kakao.com/link/map/'));
+  assert.ok(draft.endsWith('마음에 드는 곳 번호를 알려주세요.'));
+  assert.ok(!draft.includes('비공개 주소'), '참가자 출발지 주소는 넣지 않는다');
+  assert.equal(buildCandidatePlacesShareText(meeting, area, []), '');
+});
+
+test('지도 링크 좌표의 소수점 꼬리를 정리한다', () => {
+  const noisy = { id: 'x', name: '빈브라더스', address: '주소', lat: 37.501799999999996, lng: 127.03640000000001 };
+  assert.ok(kakaoPinLink(noisy).endsWith(',37.5018,127.0364'));
+  assert.ok(kakaoRouteLink(noisy).endsWith(',37.5018,127.0364'));
 });

@@ -14,6 +14,7 @@ import {
   IconAlert,
   IconCheck,
   IconInfo,
+  IconMap,
   IconRefresh,
   IconShare,
   IconSparkles,
@@ -41,7 +42,7 @@ import {
   stepNumber,
   type MeetingDraft,
 } from '@/features/meeting/model';
-import { kakaoMapLink } from '@/features/meeting/share';
+import { kakaoMapLink, kakaoPinLink } from '@/features/meeting/share';
 import { meetingActions } from '@/features/meeting/store';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { ApiError, isAbort, meetpointApi } from '@/lib/api/client';
@@ -466,8 +467,9 @@ export default function RecommendPage({ params }: { params: { id: string } }) {
               {ranked.map((item, index) => {
                 const selected = item === viewing;
                 return (
+                  // 후보 선택 버튼과 '지도' 링크를 나란히 둔다. (버튼 안에 링크를 넣을 수 없어서 감싸는 div 사용)
+                  <div key={item.candidate.id} className={styles.candidateRow}>
                   <button
-                    key={item.candidate.id}
                     type="button"
                     aria-pressed={selected}
                     className={`candidate-item ${selected ? 'selected' : ''} ${styles.candidateButton}`}
@@ -493,9 +495,10 @@ export default function RecommendPage({ params }: { params: { id: string } }) {
                             <span className={styles.sourceTag}>범위 확대</span>
                           )}
                         </span>
+                        {/* '\u00a0'(줄바꿈 없는 공백): 좁은 화면에서도 '균형도 67'처럼 이름과 값이 같은 줄에 붙어 있게 */}
                         <span className="candidate-fairness-text">
-                          최대 {minutesText(item.metrics!.maxMinutes)} · 편차{' '}
-                          {minutesText(item.metrics!.gapMinutes)} · 균형도{' '}
+                          최대{'\u00a0'}{minutesText(item.metrics!.maxMinutes)} · 편차{'\u00a0'}
+                          {minutesText(item.metrics!.gapMinutes)} · 균형도{'\u00a0'}
                           {balanceScore(item.metrics!)}
                         </span>
                       </span>
@@ -506,6 +509,18 @@ export default function RecommendPage({ params }: { params: { id: string } }) {
                       </span>
                     )}
                   </button>
+                  {/* 카카오맵에서 이 후보 지역(역·터미널) 위치를 바로 연다. 선택 상태는 바뀌지 않는다. */}
+                  <a
+                    href={kakaoPinLink(item.candidate)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={styles.mapLink}
+                    aria-label={`${item.candidate.name} 카카오맵에서 보기`}
+                  >
+                    <IconMap size={13} />
+                    <span>지도</span>
+                  </a>
+                  </div>
                 );
               })}
             </div>
