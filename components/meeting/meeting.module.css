@@ -613,19 +613,22 @@
 .sheetPanel {
   width: 100%;
   max-width: 460px;
-  max-height: 88dvh;
-  overflow-y: auto;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--card-bg);
   border-top: 1px solid var(--border-subtle);
   border-radius: 26px 26px 0 0;
-  padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  padding: 0;
   box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.22);
   animation: sheetSlideUp 0.26s var(--ease-spring) both;
   will-change: transform;
 }
 
 .sheetDragZone {
-  padding-top: 10px;
+  padding: 10px 20px 0;
+  flex-shrink: 0;
   touch-action: none;
   cursor: grab;
 }
@@ -639,26 +642,26 @@
   height: 4px;
   border-radius: 999px;
   background: var(--border);
-  margin: 0 auto 12px;
+  margin: 0 auto 10px;
 }
 
 .sheetHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .sheetHeader h2 {
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text-main);
 }
 
 .sheetClose {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--surface-subtle);
   color: var(--text-sub);
@@ -668,12 +671,32 @@
 }
 
 .sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  padding: 0 20px;
+}
+
+.sheetBody .field {
+  margin-bottom: 12px;
+}
+
+.sheetBody .segmentOption {
+  min-height: 60px;
+  padding: 7px 6px;
+  gap: 3px;
 }
 
 .sheetActions {
-  margin-top: 8px;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin: 4px -20px 0;
+  padding: 11px 20px calc(15px + env(safe-area-inset-bottom, 0px));
+  background: var(--card-bg);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   gap: 8px;
 }
@@ -1671,6 +1694,731 @@
   font-size: 12.5px;
   font-weight: 800;
   flex-shrink: 0;
+}
+
+/* ── 약속장소 확인하기 · 전용 지도 화면 · 강조 애니메이션 ─────── */
+
+@keyframes pinFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes beaconPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.pinFloatIcon {
+  display: inline-flex;
+  align-items: center;
+  animation: pinFloat 2.1s ease-in-out infinite;
+}
+
+.doneHeroActions {
+  margin-top: 12px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.doneHeroActions .inviteImageBtn {
+  margin-top: 0;
+  width: 100%;
+  max-width: 300px;
+}
+
+.checkPlaceMapBtn {
+  width: 100%;
+  max-width: 300px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  box-shadow: 0 12px 24px -8px rgba(5, 150, 105, 0.52);
+  transition: transform 0.14s var(--ease-spring), filter 0.16s ease;
+}
+
+.checkPlaceMapBtn:hover {
+  filter: brightness(1.05);
+}
+
+.checkPlaceMapBtn:active {
+  transform: scale(0.97);
+}
+
+.checkPlaceSub {
+  margin-left: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(254, 240, 138, 0.22);
+  border: 1px solid rgba(254, 240, 138, 0.45);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.donePlaceHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inlineMapJump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.inlineMapJump:hover {
+  filter: brightness(0.96);
+}
+
+.placeQuickMapRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.placeCheckMapBtn {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #ff6b35 0%, #e11d48 100%);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 8px 18px -6px rgba(225, 29, 72, 0.48);
+  transition: transform 0.14s var(--ease-spring), filter 0.15s ease;
+}
+
+.placeCheckMapBtn:hover {
+  filter: brightness(1.05);
+}
+
+.placeCheckMapBtn:active {
+  transform: scale(0.97);
+}
+
+.placeKakaoMapBtn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.headerMapLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mapHeroCard {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 14px 14px 16px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 14px;
+}
+
+.mapBannerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mapKindBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mapKindConfirmed {
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+}
+
+.mapKindPlace {
+  background: rgba(225, 29, 72, 0.12);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  color: #e11d48;
+}
+
+.mapKindArea {
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+}
+
+.beaconDot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.beaconDot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  animation: beaconPulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.mapMeetingTitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapChipBar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.mapChipBar::-webkit-scrollbar {
+  display: none;
+}
+
+.mapFocusChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-body);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mapFocusChipActive {
+  background: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--card-bg);
+}
+
+.mapChipTime {
+  font-size: 11.5px;
+  font-weight: 800;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.mapDestHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mapDestEmblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  animation: pinFloat 2.4s ease-in-out infinite;
+}
+
+.mapDestEmblemConfirmed {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 22px -6px rgba(5, 150, 105, 0.5);
+}
+
+.mapDestEmblemPlace {
+  background: linear-gradient(135deg, #ff6b35 0%, #e11d48 100%);
+  border: 2px solid #fde047;
+  box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.5);
+}
+
+.mapDestEmblemArea {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 10px 22px -6px rgba(37, 99, 235, 0.5);
+}
+
+.mapDestInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mapDestName {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pinFloatIcon,
+  .beaconDot::after,
+  .mapDestEmblem {
+    animation: none;
+  }
+}
+
+/* ── 인간어 인사이트 · 후보 강점 배지 · 확정 카운트다운 ──────── */
+
+.doneBadgeRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doneCountdownBadge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.strengthTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.insightLine {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-body);
+  word-break: keep-all;
+}
+
+/* ── 전용 지도: 선택한 참가자 맞춤 출발 카드 ─────────────────── */
+
+.focusPersonCard {
+  margin-top: 11px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--primary-border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: fadeSlideIn 0.2s var(--ease-spring) both;
+}
+
+.focusPersonTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.focusPersonWho {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.focusPersonWho strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.focusPersonWho p {
+  font-size: 12px;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focusLeaveBadge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.focusPersonBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.focusPersonStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.focusPersonStat b {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.focusRouteLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* ── 참가자별 권장 출발 시각 타임라인 (DepartureTimeline) ────── */
+
+.departHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.departSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.bufferPills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.bufferPill {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bufferPill[aria-pressed='true'] {
+  background: var(--card-bg);
+  color: var(--primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.timelineList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.timelineItem,
+.timelineGoal {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.timelineRail {
+  width: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.timelineNode {
+  width: 10px;
+  height: 10px;
+  margin-top: 17px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  border: 2.5px solid var(--primary);
+  flex-shrink: 0;
+}
+
+.timelineItemActive .timelineNode {
+  background: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-soft);
+}
+
+.timelineLine {
+  flex: 1;
+  width: 2px;
+  margin-top: 4px;
+  background: var(--border);
+}
+
+.timelineCard {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 9px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.timelineCard[role='button'] {
+  cursor: pointer;
+}
+
+.timelineCard[role='button']:hover,
+.timelineItemActive .timelineCard {
+  border-color: var(--primary-border);
+  background: var(--primary-light);
+}
+
+.timelineLeft {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.timelineMeta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timelineNameRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.timelineNameRow strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.tagEarliest {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-amber-bg);
+  color: var(--accent-amber);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.timelineOrigin {
+  font-size: 11.5px;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timelineRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.leaveClock {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaveHint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.timelineRouteLink {
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.timelineGoalDot {
+  width: 22px;
+  height: 22px;
+  margin-top: 11px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 1.5px solid #fbbf24;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.timelineGoalCard {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--accent-green-bg);
+  border: 1px solid var(--accent-green-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.timelineGoalCard strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.timelineGoalCard span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-green);
+}
+
+.timelineGoalClock {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-green);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 후보 순위·장소 목록의 '지도' 바로가기 (카카오맵 새 창) */

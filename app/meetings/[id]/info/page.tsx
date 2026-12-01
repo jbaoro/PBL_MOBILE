@@ -106,6 +106,7 @@ export default function MeetingInfoPage({ params }: { params: { id: string } }) 
       backHref="/"
       backLabel="약속 목록으로"
       step={{ current: stepNumber('info'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'info' }}
       bottom={
         <button type="submit" form="meeting-info" className={flowStyles.primary}>
           참가자 입력으로

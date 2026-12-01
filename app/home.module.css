@@ -75,6 +75,148 @@
   color: #ffffff;
 }
 
+/* ── 상황 인식형 Adaptive Home Hero (다가오는 확정 약속 브리핑) ── */
+
+.heroUpcoming {
+  background: linear-gradient(142deg, #065f46 0%, #0f766e 52%, #1d4ed8 100%);
+  box-shadow: 0 20px 38px -12px rgba(6, 95, 70, 0.45);
+}
+
+.heroTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.heroTopRow .heroEyebrow {
+  margin-bottom: 0;
+}
+
+.heroLiveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.28);
+}
+
+.heroCountdownChip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(254, 240, 138, 0.95);
+  color: #064e3b;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.16);
+}
+
+.heroMeetingName {
+  font-size: 13px !important;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8) !important;
+  margin-bottom: 2px;
+}
+
+.heroPlaceTitle {
+  font-size: 22px !important;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-bottom: 10px !important;
+}
+
+.heroUpcomingMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.heroUpcomingTime {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heroActionRow {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heroPrimaryMapBtn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
+  color: #064e3b;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.14s var(--ease-spring), filter 0.15s ease;
+}
+
+.heroPrimaryMapBtn:hover {
+  filter: brightness(0.97);
+}
+
+.heroPrimaryMapBtn:active {
+  transform: scale(0.97);
+}
+
+.heroGhostBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.heroGhostBtn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.countdownPill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdownToday {
+  background: var(--accent-amber-bg);
+  color: var(--accent-amber);
+}
+
 /* ── 저장된 약속 헤더 & 필터 ─────────────────────────────────── */
 
 .listTop {
@@ -213,22 +355,89 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  padding: 8px 14px 10px;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 12px 11px;
   border-top: 1px solid var(--border-subtle);
 }
 
-.cardActionBtn {
+.cardActionMapPrimary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px -4px rgba(5, 150, 105, 0.45);
+  transition: transform 0.14s var(--ease-spring), filter 0.15s ease;
+}
+
+.cardActionMapPrimary:hover {
+  filter: brightness(1.06);
+}
+
+.cardActionMapPrimary:active {
+  transform: scale(0.96);
+}
+
+.cardMapPinBounce {
+  display: inline-flex;
+  align-items: center;
+  animation: cardPinFloat 2s ease-in-out infinite;
+}
+
+.cardActionMapSubtle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@keyframes cardPinFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardMapPinBounce {
+    animation: none;
+  }
+}
+
+.cardActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   color: var(--text-body);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .cardActionBtn:hover {
@@ -342,6 +551,8 @@
 }
 
 .cardMeta {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
   color: var(--text-sub);
   white-space: nowrap;
@@ -353,8 +564,48 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
   color: var(--accent-green);
   font-weight: 700;
+}
+
+.cardPlace svg {
+  flex-shrink: 0;
+}
+
+.cardPlaceText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.featuredQuickBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.featuredDeleteBtn {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.featuredDeleteBtn:hover {
+  background: var(--accent-red-bg);
+  color: var(--accent-red);
 }
 
 .miniBar {
@@ -419,4 +670,6 @@
   font-size: 12px;
   color: var(--text-muted);
   text-align: center;
+  word-break: keep-all;
+  text-wrap: balance;
 }

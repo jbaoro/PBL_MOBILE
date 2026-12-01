@@ -31,13 +31,35 @@ export const viewport: Viewport = {
   themeColor: '#f4f6fa',
 };
 
+function resolveSiteUrl(): URL {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) return new URL(explicit.startsWith('http') ? explicit : `https://${explicit}`);
+  const vercelHost =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || process.env.VERCEL_URL?.trim();
+  if (vercelHost) return new URL(`https://${vercelHost}`);
+  return new URL('http://localhost:3000');
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveSiteUrl(),
   title: {
     default: 'MeetPoint — 공평한 약속 장소 찾기',
     template: '%s · MeetPoint',
   },
   description: '참가자들의 실제 이동시간을 비교해 모두에게 공평한 약속 장소를 찾아드려요.',
   applicationName: 'MeetPoint',
+  openGraph: {
+    type: 'website',
+    locale: 'ko_KR',
+    siteName: 'MeetPoint',
+    title: 'MeetPoint — 공평한 약속 장소 찾기',
+    description: '참가자들의 실제 이동시간을 비교해 모두에게 공평한 약속 장소를 찾아드려요.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'MeetPoint — 공평한 약속 장소 찾기',
+    description: '참가자들의 실제 이동시간을 비교해 모두에게 공평한 약속 장소를 찾아드려요.',
+  },
   icons: {
     icon: '/icon.svg',
     apple: '/icon.svg',

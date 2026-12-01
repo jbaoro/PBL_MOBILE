@@ -4,8 +4,25 @@
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { IconBrandPin } from '@/app/components/Icons';
+import { IconBrandPin, IconCheck } from '@/app/components/Icons';
+import {
+  FLOW_STEPS,
+  blockingStep,
+  meetingPath,
+  stepNumber,
+  type FlowStep,
+  type MeetingDraft,
+} from '@/features/meeting/model';
 import styles from './FlowLayout.module.css';
+
+const STEP_SHORT_LABEL: Record<FlowStep, string> = {
+  info: '정보',
+  participants: '참가자',
+  recommend: '추천',
+  places: '장소',
+  place: '확인',
+  done: '확정',
+};
 
 type Props = {
   title: string;
@@ -13,6 +30,7 @@ type Props = {
   backHref?: string;            // 없으면 뒤로가기 버튼을 숨긴다
   backLabel?: string;
   step?: { current: number; total: number };
+  stepNav?: { meeting: MeetingDraft; current: FlowStep }; // 완료된 단계로 1탭 이동하는 스텝퍼
   action?: ReactNode;           // 상단 바 오른쪽 버튼
   bottom?: ReactNode;           // 하단 고정 영역 (주 버튼 등)
   children: ReactNode;
@@ -24,11 +42,13 @@ export default function FlowLayout({
   backHref,
   backLabel = '이전 화면',
   step,
+  stepNav,
   action,
   bottom,
   children,
 }: Props) {
   const ratio = step ? Math.max(0, Math.min(1, step.current / step.total)) : 0;
+  const activeIndex = stepNav ? stepNumber(stepNav.current) : step?.current ?? 0;
 
   return (
     <div className={styles.screen} data-flow-screen="true">
@@ -63,7 +83,7 @@ export default function FlowLayout({
 
           <div className={`${styles.headerSide} ${styles.headerRight}`}>
             {action}
-            {!action && step && (
+            {!action && step && !stepNav && (
               <span className={styles.stepPill} aria-hidden="true">
                 {step.current}/{step.total}
               </span>
@@ -83,6 +103,45 @@ export default function FlowLayout({
           >
             <span style={{ transform: `scaleX(${ratio})` }} />
           </div>
+        )}
+
+        {stepNav && (
+          <nav className={styles.stepTrail} aria-label="약속 진행 단계 이동">
+            {FLOW_STEPS.map((s) => {
+              const num = stepNumber(s);
+              const isCurrent = s === stepNav.current;
+              const unlocked = blockingStep(stepNav.meeting, s) === null;
+              const isDone = unlocked && num < activeIndex;
+              if (isCurrent) {
+                return (
+                  <span key={s} className={`${styles.stepCrumb} ${styles.stepCrumbActive}`} aria-current="step">
+                    <span className={styles.stepDot}>{num}</span>
+                    <span>{STEP_SHORT_LABEL[s]}</span>
+                  </span>
+                );
+              }
+              if (unlocked) {
+                return (
+                  <Link
+                    key={s}
+                    href={meetingPath(stepNav.meeting.id, s)}
+                    className={`${styles.stepCrumb} ${styles.stepCrumbUnlocked}`}
+                  >
+                    <span className={`${styles.stepDot} ${isDone ? styles.stepDotDone : ''}`}>
+                      {isDone ? <IconCheck size={9} color="#ffffff" /> : num}
+                    </span>
+                    <span>{STEP_SHORT_LABEL[s]}</span>
+                  </Link>
+                );
+              }
+              return (
+                <span key={s} className={`${styles.stepCrumb} ${styles.stepCrumbLocked}`} aria-disabled="true">
+                  <span className={styles.stepDot}>{num}</span>
+                  <span>{STEP_SHORT_LABEL[s]}</span>
+                </span>
+              );
+            })}
+          </nav>
         )}
       </header>
 

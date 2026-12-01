@@ -35,6 +35,18 @@ export function scheduleText(value?: string): string | null {
   return `${date} ${half} ${hour12}:${String(s.minute ?? 0).padStart(2, '0')}`;
 }
 
+/** 카드용 짧은 일시 표기: '12/5(토) 오후 7:00' / '12/5(토)' */
+export function compactScheduleText(value?: string): string | null {
+  const s = parseSchedule(value);
+  if (!s) return null;
+  const weekday = WEEKDAYS[new Date(Date.UTC(s.year, s.month - 1, s.day)).getUTCDay()];
+  const date = `${s.month}/${s.day}(${weekday})`;
+  if (s.hour === undefined) return date;
+  const half = s.hour < 12 ? '오전' : '오후';
+  const hour12 = s.hour % 12 === 0 ? 12 : s.hour % 12;
+  return `${date} ${half} ${hour12}:${String(s.minute ?? 0).padStart(2, '0')}`;
+}
+
 // ── 지도 링크 ──────────────────────────────────────────────────
 
 /** 링크용 좌표: 소수점 6자리(약 10cm)로 맞춘다. 계산 중 생긴 37.501799999999996 같은 꼬리를 없애기 위해. */
@@ -53,6 +65,12 @@ export function kakaoPinLink(place: Location): string {
 /** 카카오맵 장소 링크(검색 결과에 있을 때) 또는 지도 표시 링크 */
 export function kakaoMapLink(place: Location): string {
   return place.url ?? kakaoPinLink(place);
+}
+
+/** 네이버지도 장소 검색 링크 */
+export function naverMapLink(place: Pick<Location, 'name' | 'address'>): string {
+  const q = `${place.name} ${place.address.split(' ').slice(0, 2).join(' ')}`.trim();
+  return `https://map.naver.com/v5/search/${encodeURIComponent(q)}`;
 }
 
 // ── 공유 글 ───────────────────────────────────────────────────

@@ -32,12 +32,17 @@ import {
   participantsForApi,
 } from '@/features/meeting/display';
 import {
+  buildFairnessInsight,
+  candidateStrengthTags,
+} from '@/features/meeting/insights';
+import {
   TOTAL_STEPS,
+  meetingMapPath,
   meetingPath,
   stepNumber,
   type MeetingDraft,
 } from '@/features/meeting/model';
-import { kakaoPinLink } from '@/features/meeting/share';
+import { kakaoMapLink, kakaoPinLink } from '@/features/meeting/share';
 import { meetingActions } from '@/features/meeting/store';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { ApiError, isAbort, meetpointApi } from '@/lib/api/client';
@@ -99,6 +104,7 @@ function ActiveHeroCard({
   const balance = balanceScore(metrics);
   const top = ranked[0];
   const topMetrics = top.metrics!;
+  const insight = buildFairnessInsight(meeting.participants, viewing.routes);
 
   return (
     <section className="hero-card" aria-labelledby="active-candidate-title">
@@ -148,7 +154,8 @@ function ActiveHeroCard({
       )}
 
       <p className={styles.balanceHint}>
-        <b>{balanceLabel(balance)}</b> · 가장 빠른 사람과 가장 오래 걸리는 사람의 시간 균형 지표예요.
+        <b>{balanceLabel(balance)}</b>
+        {insight ? ` · ${insight}` : ' · 가장 빠른 사람과 가장 오래 걸리는 사람의 시간 균형 지표예요.'}
       </p>
 
       <div className="hero-meta">
@@ -175,9 +182,14 @@ function ActiveHeroCard({
       <MiniMap
         people={meeting.participants}
         destination={viewing.candidate}
+        destinationKind="area"
+        destinationBadge={rank === 1 ? '추천 1순위' : `${rank}순위 후보`}
+        destinationMapHref={kakaoMapLink(viewing.candidate)}
+        expandHref={meetingMapPath(meeting.id, 'recommend')}
         routes={viewing.routes}
         candidates={ranked}
         onSelectCandidate={onSelectCandidate}
+        height={224}
       />
     </section>
   );
@@ -340,6 +352,7 @@ export default function RecommendPage({ params }: { params: { id: string } }) {
 
   if (!result) return <FlowLoading title="추천 지역" />;
   const ranked = result.ranked;
+  const strengthTags = candidateStrengthTags(ranked);
   const viewing =
     ranked.find((item) => item.candidate.id === (viewingId ?? meeting.selectedCandidateId)) ??
     ranked[0];
@@ -368,6 +381,7 @@ export default function RecommendPage({ params }: { params: { id: string } }) {
       backHref={backHref}
       backLabel="참가자 목록으로"
       step={{ current: stepNumber('recommend'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'recommend' }}
       action={
         <button
           type="button"
@@ -469,6 +483,11 @@ export default function RecommendPage({ params }: { params: { id: string } }) {
                       <span className={styles.candidateText}>
                         <span className="candidate-name-row">
                           <span className="candidate-name">{item.candidate.name}</span>
+                          {(strengthTags.get(item.candidate.id) ?? []).map((tag) => (
+                            <span key={tag} className={styles.strengthTag}>
+                              {tag}
+                            </span>
+                          ))}
                           {item.source === 'origin' && (
                             <span className={styles.sourceTag}>출발지 근처</span>
                           )}

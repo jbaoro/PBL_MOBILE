@@ -10,7 +10,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { IconAlert, IconCopy, IconPhone, IconPin, IconRefresh } from '@/app/components/Icons';
+import {
+  IconAlert,
+  IconCopy,
+  IconExternalLink,
+  IconMap,
+  IconPhone,
+  IconPin,
+  IconRefresh,
+  IconStarPin,
+} from '@/app/components/Icons';
 import FlowLayout, { FlowLoading, flowStyles } from '@/components/flow/FlowLayout';
 import { MiniMap, TravelTimeList } from '@/components/meeting/ResultBits';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -25,13 +34,16 @@ import {
   minutesText,
   participantsForApi,
 } from '@/features/meeting/display';
+import { buildFairnessInsight } from '@/features/meeting/insights';
 import {
   TOTAL_STEPS,
+  meetingMapPath,
   meetingPath,
   selectedCandidate,
   stepNumber,
   type MeetingDraft,
 } from '@/features/meeting/model';
+import { kakaoMapLink } from '@/features/meeting/share';
 import { meetingActions } from '@/features/meeting/store';
 import { useMeetingStep } from '@/features/meeting/useMeetingStep';
 import { ApiError, isAbort, meetpointApi } from '@/lib/api/client';
@@ -96,6 +108,7 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
   const area = selectedCandidate(meeting);
   const result = meeting.placeRoutes;
   const metrics = result?.metrics ?? null;
+  const insight = result ? buildFairnessInsight(meeting.participants, result.routes) : null;
   const placesHref = meetingPath(meeting.id, 'places');
 
   function notify(msg: string) {
@@ -142,6 +155,7 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
       backHref={placesHref}
       backLabel="주변 장소로"
       step={{ current: stepNumber('place'), total: TOTAL_STEPS }}
+      stepNav={{ meeting, current: 'place' }}
       action={
         result && run.status !== 'loading' ? (
           <button
@@ -180,16 +194,37 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
             <a href={`tel:${place.phone}`}>{place.phone}</a>
           </p>
         )}
-        {place.url && (
-          <a className={styles.routeLink} href={place.url} target="_blank" rel="noreferrer">
-            카카오맵 장소 정보·후기 보기 ↗
+        <div className={styles.placeQuickMapRow}>
+          <Link
+            href={meetingMapPath(meeting.id, 'place')}
+            className={styles.placeCheckMapBtn}
+            onClick={() => haptic('light')}
+          >
+            <span className={styles.pinFloatIcon} aria-hidden="true">
+              <IconStarPin size={16} color="#fef08a" starColor="#be123c" />
+            </span>
+            <span>약속장소 확인하기</span>
+          </Link>
+          <a
+            className={styles.placeKakaoMapBtn}
+            href={kakaoMapLink(place)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <IconMap size={14} color="var(--primary)" />
+            <span>카카오맵</span>
+            <IconExternalLink size={11} />
           </a>
-        )}
+        </div>
         <MiniMap
           people={meeting.participants}
           destination={place}
+          destinationKind="place"
+          destinationBadge="약속장소"
+          destinationMapHref={kakaoMapLink(place)}
+          expandHref={meetingMapPath(meeting.id, 'place')}
           routes={result?.routes}
-          height={176}
+          height={216}
         />
       </section>
 
@@ -240,6 +275,7 @@ export default function PlaceDetailPage({ params }: { params: { id: string } }) 
                 {area?.metrics
                   ? ` · ${area.candidate.name} 기준 ${maxDeltaText(area.metrics.maxMinutes, metrics.maxMinutes)}`
                   : ''}
+                {insight ? ` — ${insight}` : ''}
               </p>
             </>
           ) : (

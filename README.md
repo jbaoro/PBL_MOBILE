@@ -138,6 +138,17 @@ npm run build
 
 DB가 필요한 기능을 개발하기 전에는 `npm run db:setup`으로 공유된 초기 마이그레이션과 Client를 준비합니다. 이 명령은 없는 로컬 SQLite 파일을 만들고 마이그레이션을 적용하며 기존 DB를 초기화하지 않습니다. SQL은 공유하고 각 팀원의 로컬 DB 파일은 공유하지 않습니다. 기존 마이그레이션만 적용할 때는 `npm run db:deploy`를 사용합니다.
 
+### Vercel 무료(Hobby) 배포
+
+현재 서비스 흐름은 브라우저 기기 저장소(`localStorage`)와 카카오 REST API 프록시만 사용하므로 별도 외부 DB 없이 Vercel Hobby 무료 플랜으로 바로 배포할 수 있습니다.
+
+1. Vercel에서 GitHub 저장소(`jbaoro/PBL_MOBILE`, Production Branch: `master`)를 Import합니다.
+2. **Environment Variables**에 아래 값을 추가합니다(Production · Preview 체크).
+   - `KAKAO_REST_API_KEY`: 카카오디벨로퍼스 REST API 키 (필수)
+   - `KAKAO_MOBILITY_REST_API_KEY`: 별도 모빌리티 키를 쓸 때만 입력 (선택)
+3. Deploy를 실행하면 [vercel.json](vercel.json) 설정으로 서버리스 함수가 서울 리전(`icn1`)에 자동 배치되고, Node.js `22.x`와 경로 조회 최대 실행 시간(`maxDuration = 60`초)이 자동 적용됩니다.
+4. 배포 후 `/api/meetpoint/status`에 접속해 `"configured": true`인지 확인하면 완료입니다.
+
 ## 프로젝트 구조
 
 ```text
@@ -237,6 +248,10 @@ git push origin SHN
 | 2026-11-25 | 조준영(Claude 보조) | `feat/step-flow` | 정리: 기존 데모 화면·가짜 데이터 제거, 미사용 전역 스타일 정리, 카카오 결과 캐시, README 갱신 | 단위 테스트 56개 통과·빌드 통과 |
 | 2026-11-26 | 서하늘(Antigravity 보조) | `SHN` | 프론트엔드 UI/UX·퍼포먼스 전면 개편: `next/font` 자체 호스팅 폰트, 60fps HiDPI 인터랙티브 Canvas 지도, 참가자 바텀시트·원탭 수단 전환·분포 미리보기, 추천 후보 실시간 동기화·레이더 로딩, 클라이언트 LRU 검색/장소 캐시, Shimmer 스켈레톤, 확정 컨페티, PWA 매니페스트·설치 버튼 | 단위 테스트 56개 통과, `npm run check`(ESLint·타입 검사 경고/오류 0건), 프로덕션 빌드 및 모바일 브라우저 UI 검증 통과 |
 | 2026-11-27 | 서하늘(Antigravity 보조) | `SHN` | 실사용 편의 기능 전면 고도화: 멤버 그대로 새 약속 복제, 삭제 실행취소(Undo) 스낵바, 최근 출발지·자주 만나는 멤버 1탭 재사용, 물리 드래그 바텀시트, 추천 지역 선공유·후보별 참가자 시간 증감 비교·스크롤 고정 바, 주변 장소 찜·카카오맵 후기 바로가기·지연 스켈레톤, 확정 초대장 PNG 카드 생성·주소 복사·네이버지도 연동, 오프라인 Service Worker PWA 및 다크모드 | 단위 테스트 56개 통과, `npm run check` 경고/오류 0건, 프로덕션 빌드 및 모바일 브라우저(라이트/다크·Undo·바텀시트) 검증 통과 |
+| 2026-11-30 | 서하늘(Antigravity 보조) | `SHN` | 약속장소 확인하기(전용 대형 지도 `/meetings/[id]/map` 및 카카오맵 원탭 직행) 신설, 홈·확정·장소확인·추천 화면 연결, 지도 내 약속장소 차별화 표시(대형 별 마커·상태별 시그니처 컬러·바운스/이중 소나 파동/회전 타겟 링/스파클 애니메이션·스마트 콜아웃·범례·참가자 경로 필터 칩) | 단위 테스트 56개 통과, `npm run check` 경고/오류 0건, 프로덕션 빌드 및 모바일 헤드리스 Chrome(라이트/다크·전 화면) 검증 통과 |
+| 2026-11-30 | 서하늘(Antigravity 보조) | `SHN` | UX 리서치 기반 프론트엔드 혁신 고도화: 상황 인식형 Adaptive 홈 히어로·D-Day 라이브 카운트다운, 60fps 동시 도착 타임랩스 시뮬레이션(`▶ 동시 도착`), 참가자별 권장 출발 시각 타임라인(정시/+5분/+10분 여유 토글), 전용 지도 참가자 맞춤 출발 카드, 클릭형 6단계 스텝퍼, 토스 스타일 인간어 공정성 인사이트·후보 강점 배지 | 단위 테스트 60개 통과(`insights.test.ts` 4개 추가), `npm run check` 경고/오류 0건, 프로덕션 빌드 및 모바일 헤드리스 Chrome 9개 화면(라이트/다크·시뮬레이션·타임라인) 검증 통과 |
+| 2026-11-30 | 서하늘(Antigravity 보조) | `SHN` | 모바일 실화면 시각 점검 기반 UI/UX 10대 마감 개선: 참가자 바텀시트 `createPortal` 분리 및 하단 액션 고정(transform 기준점 버그 해결), 홈 카드 컴팩트 일시(`compactScheduleText`)·단일 확정 중복 제거·줄바꿈 균형, 전용 지도 중복 카카오맵 CTA 정리, Canvas 지도 라벨 충돌 회피·하단 여백·목적지 콜아웃 경량화, 상단 `N/6` 중복 배지 제거·하단 바 블러 경계선·문구 통일 | 단위 테스트 60개 통과, `npm run check` 경고/오류 0건, 프로덕션 빌드 및 모바일 헤드리스 Chrome 7개 개선 화면 재검증 완료 |
+| 2026-12-01 | 서하늘(Antigravity 보조) | `master` / `SHN` | 최신 `master`(PR #14·#15 후보 지도 링크·결정 전 후보 공유·초대장 꾸미기)와 `SHN` 통합 병합 및 Vercel 무료(Hobby) 배포 준비(`vercel.json` 서울 리전 `icn1`, `engines.node` `22.x` 호환 수정, `next.config.mjs` SW 무캐시·보안 헤더, `sw.js` v2, OG 메타데이터·`metadataBase`, README 배포 가이드) | 단위 테스트 66개 통과, `npm run check` 경고/오류 0건, 프로덕션 빌드 및 병합 화면(초대장 꾸미기+약속장소 지도+출발 타임라인) 시각 검증 통과 |
 
 새 기록 형식:
 

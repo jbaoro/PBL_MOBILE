@@ -54,6 +54,12 @@ export function meetingPath(id: string, step?: FlowStep): string {
   return `${base}/${step}`;
 }
 
+/** 약속장소 전용 지도 확인 화면 주소. from 이 있으면 뒤로가기 복귀 지점을 기억한다. */
+export function meetingMapPath(id: string, from?: 'home' | 'recommend' | 'place' | 'done'): string {
+  const base = `/meetings/${encodeURIComponent(id)}/map`;
+  return from ? `${base}?from=${from}` : base;
+}
+
 /** 빈 약속 (제목·참가자 없음) */
 export function createMeeting(id: string, now: string): MeetingDraft {
   return { id, title: '', participants: [], createdAt: now, updatedAt: now };
